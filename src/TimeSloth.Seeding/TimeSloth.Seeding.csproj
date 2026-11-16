@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The demo dataset, shared by the two processes that write it: the API at
+       Development startup and TimeSloth.Ops on a deployed database. It needs a
+       DbContext and nothing from the web host — the audit identity is the
+       caller's ICurrentUserAccessor, and the tenant is the caller's TenantScope. -->
+
+  <ItemGroup>
+    <!-- Direct, as in TimeSloth.Services: Persistence pins EF Core only through a
+         PrivateAssets reference, so a consumer would otherwise resolve an older one. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TimeSloth.Persistence\TimeSloth.Persistence.csproj" />
+    <ProjectReference Include="..\TimeSloth.Domain\TimeSloth.Domain.csproj" />
+    <ProjectReference Include="..\TimeSloth.Common\TimeSloth.Common.csproj" />
+  </ItemGroup>
+
+</Project>

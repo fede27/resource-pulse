@@ -1,5 +1,6 @@
-using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TimeSloth.Domain.Allocations;
 using TimeSloth.Domain.Calendars;
 using TimeSloth.Domain.Demands;
@@ -10,9 +11,9 @@ using TimeSloth.Domain.Skills;
 using TimeSloth.Domain.Teams;
 using TimeSloth.Persistence;
 
-namespace TimeSloth.Hosting.Seeding;
+namespace TimeSloth.Seeding;
 
-// Dev-only BULK seeder: near-production volume on top of DevSeeder's baseline.
+// BULK demo seeder: near-production volume on top of DemoSeeder's baseline.
 // Simulates ~2 years of project activity for a ~70-person Italian company:
 //   - 60 additional resources (8 teams total, part-timers, a couple inactive)
 //   - Italian public holidays + company shutdowns (2024-2026)
@@ -27,9 +28,13 @@ namespace TimeSloth.Hosting.Seeding;
 //
 // Idempotency is all-or-nothing: bulk projects carry codes "P{yy}-{nn}"; if any
 // root with such a code exists, the whole bulk pass is skipped. Runs AFTER
-// DevSeeder — the 10 baseline people and 5 baseline projects are absorbed into
+// DemoSeeder — the 10 baseline people and 5 baseline projects are absorbed into
 // the larger dataset (existing references never break).
-public static class BulkDevSeeder
+//
+// The caller supplies the tenant (TenantScope) and the audit identity (its
+// ICurrentUserAccessor): the API in Development, TimeSloth.Ops on a deployed
+// database.
+public static class BulkDemoSeeder
 {
     private const int RandomSeed = 20260718;
 
@@ -120,60 +125,39 @@ public static class BulkDevSeeder
     public static async Task SeedAsync(IServiceProvider services, ILogger logger)
     {
         await using var scope = services.CreateAsyncScope();
-        var sp = scope.ServiceProvider;
+        var db = scope.ServiceProvider.GetRequiredService<TimeSlothDbContext>();
 
-        // Same audit trick as DevSeeder: pin a fake HttpContext so the
-        // AuditInterceptor stamps rows as "bulk-seeder".
-        var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
-        httpContextAccessor.HttpContext = new DefaultHttpContext
+        // All-or-nothing marker: bulk root projects use codes "P{yy}-{nn}".
+        var alreadySeeded = await db.ProjectNodes
+            .AnyAsync(p => p.ParentId == null && p.Code != null && EF.Functions.Like(p.Code, "P2_-%"));
+        if (alreadySeeded)
         {
-            User = new ClaimsPrincipal(new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, "bulk-seeder"),
-                new Claim(ClaimTypes.Name, "Bulk Dev Seeder")
-            ], "Seed"))
-        };
-
-        try
-        {
-            var db = sp.GetRequiredService<TimeSlothDbContext>();
-
-            // All-or-nothing marker: bulk root projects use codes "P{yy}-{nn}".
-            var alreadySeeded = await db.ProjectNodes
-                .AnyAsync(p => p.ParentId == null && p.Code != null && EF.Functions.Like(p.Code, "P2_-%"));
-            if (alreadySeeded)
-            {
-                logger.LogInformation("Bulk seeding skipped (marker project codes already present).");
-                return;
-            }
-
-            var rng = new Random(RandomSeed);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var historyStart = new DateOnly(today.Year - 2, today.Month, 1);
-
-            var calendarId = await EnsureCalendarCoversHistoryAsync(db, historyStart);
-            await EnsureClosuresAsync(db, historyStart, today);
-            var roles = await EnsureCatalogAsync(db, db.Roles, r => r.Name, r => r.Id, NewRoleNames, n => Role.Create(n));
-            var skills = await EnsureCatalogAsync(db, db.Skills, s => s.Name, s => s.Id, NewSkillNames, n => Skill.Create(n));
-            var teams = await EnsureCatalogAsync(db, db.Teams, t => t.Name, t => t.Id, NewTeamNames, n => Team.Create(n));
-
-            var people = await EnsurePeopleAsync(db, rng, calendarId, historyStart, teams, roles, skills);
-            var projects = await EnsureProjectsAsync(db, rng, today, historyStart, people, roles);
-            await EnsureDemandsAndCoveragesAsync(db, rng, today, people, projects, roles);
-
-            logger.LogInformation(
-                "Bulk seeding complete: {People} people, {Projects} projects.",
-                people.Count, projects.Count);
+            logger.LogInformation("Bulk seeding skipped (marker project codes already present).");
+            return;
         }
-        finally
-        {
-            httpContextAccessor.HttpContext = null;
-        }
+
+        var rng = new Random(RandomSeed);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var historyStart = new DateOnly(today.Year - 2, today.Month, 1);
+
+        var calendarId = await EnsureCalendarCoversHistoryAsync(db, historyStart);
+        await EnsureClosuresAsync(db, historyStart, today);
+        var roles = await EnsureCatalogAsync(db, db.Roles, r => r.Name, r => r.Id, NewRoleNames, n => Role.Create(n));
+        var skills = await EnsureCatalogAsync(db, db.Skills, s => s.Name, s => s.Id, NewSkillNames, n => Skill.Create(n));
+        var teams = await EnsureCatalogAsync(db, db.Teams, t => t.Name, t => t.Id, NewTeamNames, n => Team.Create(n));
+
+        var people = await EnsurePeopleAsync(db, rng, calendarId, historyStart, teams, roles, skills);
+        var projects = await EnsureProjectsAsync(db, rng, today, historyStart, people, roles);
+        await EnsureDemandsAndCoveragesAsync(db, rng, today, people, projects, roles);
+
+        logger.LogInformation(
+            "Bulk seeding complete: {People} people, {Projects} projects.",
+            people.Count, projects.Count);
     }
 
     // ── Calendar & closures ─────────────────────────────────────────────────
 
-    // DevSeeder's default calendar starts its windows at 2025-01-01; our history
+    // DemoSeeder's default calendar starts its windows at 2025-01-01; our history
     // starts earlier. Backfill each weekday's pattern over [historyStart, its
     // current ValidFrom) so historical capacity is non-zero.
     private static async Task<Guid> EnsureCalendarCoversHistoryAsync(TimeSlothDbContext db, DateOnly historyStart)

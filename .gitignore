@@ -111,3 +111,6 @@ coverage/
 
 *.md
 .VSCodeCounter/
+
+#Personal folder
+out_of_git

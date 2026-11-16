@@ -20,6 +20,7 @@
     <ProjectReference Include="..\TimeSloth.Http\TimeSloth.Http.csproj" />
     <ProjectReference Include="..\TimeSloth.Services\TimeSloth.Services.csproj" />
     <ProjectReference Include="..\TimeSloth.Persistence\TimeSloth.Persistence.csproj" />
+    <ProjectReference Include="..\TimeSloth.Seeding\TimeSloth.Seeding.csproj" />
     <ProjectReference Include="..\TimeSloth.Domain\TimeSloth.Domain.csproj" />
     <ProjectReference Include="..\TimeSloth.Common\TimeSloth.Common.csproj" />
     <ProjectReference Include="..\TimeSloth.ServiceDefaults\TimeSloth.ServiceDefaults.csproj" />

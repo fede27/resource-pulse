@@ -1,7 +1,4 @@
-using Microsoft.EntityFrameworkCore;
-using TimeSloth.Domain.Tenancy;
 using TimeSloth.Persistence;
-using TimeSloth.Persistence.ControlPlane;
 
 namespace TimeSloth.Hosting.Seeding;
 
@@ -9,10 +6,9 @@ namespace TimeSloth.Hosting.Seeding;
 /// Development-only database bring-up on the <b>owner</b> connection (ADR-0029).
 /// </summary>
 /// <remarks>
-/// The API's own connection is a NOSUPERUSER role with no DDL rights and with
-/// row-level security in force, so schema work cannot go through the registered
-/// (application) contexts. These short-lived contexts are built by hand against
-/// the owner credentials for exactly that reason, and for nothing else.
+/// The owner-connection work itself lives in <see cref="OwnerDatabase"/>, shared with
+/// <c>TimeSloth.Ops</c>, so the dev loop migrates through the same code a deploy
+/// does. What stays here is what only Development has: the fake organization.
 /// </remarks>
 public static class DevDatabaseBootstrapper
 {
@@ -31,11 +27,7 @@ public static class DevDatabaseBootstrapper
             return;
         }
 
-        await using (var control = CreateControlPlaneContext(ownerConnectionString))
-            await control.Database.MigrateAsync();
-
-        await using (var domain = CreateDomainContext(ownerConnectionString))
-            await domain.Database.MigrateAsync();
+        await OwnerDatabase.MigrateAsync(ownerConnectionString);
 
         logger.LogInformation("Database migrations applied (control plane + domain).");
     }
@@ -48,31 +40,10 @@ public static class DevDatabaseBootstrapper
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerConnectionString);
 
-        await using var control = CreateControlPlaneContext(ownerConnectionString);
+        var (tenantId, created) = await OwnerDatabase.EnsureTenantAsync(
+            ownerConnectionString, FakeOrganizationId, "Development");
 
-        var existing = await control.Tenants
-            .FirstOrDefaultAsync(t => t.IdentityOrganizationId == FakeOrganizationId);
-
-        if (existing is not null) return existing.Id;
-
-        var tenant = Tenant.Create(FakeOrganizationId, "Development");
-        control.Tenants.Add(tenant);
-        await control.SaveChangesAsync();
-
-        logger.LogInformation("Registered development tenant {TenantId}.", tenant.Id);
-        return tenant.Id;
+        if (created) logger.LogInformation("Registered development tenant {TenantId}.", tenantId);
+        return tenantId;
     }
-
-    private static ControlPlaneDbContext CreateControlPlaneContext(string connectionString) =>
-        new(new DbContextOptionsBuilder<ControlPlaneDbContext>()
-            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable(
-                "__ef_migrations_history", ControlPlaneDbContext.SchemaName))
-            .UseSnakeCaseNamingConvention()
-            .Options);
-
-    private static TimeSlothDbContext CreateDomainContext(string connectionString) =>
-        new(new DbContextOptionsBuilder<TimeSlothDbContext>()
-            .UseNpgsql(connectionString)
-            .UseSnakeCaseNamingConvention()
-            .Options);
 }

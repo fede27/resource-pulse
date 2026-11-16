@@ -1,5 +1,6 @@
-using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TimeSloth.Domain.Access;
 using TimeSloth.Domain.Allocations;
 using TimeSloth.Domain.Calendars;
@@ -12,18 +13,21 @@ using TimeSloth.Domain.Tags;
 using TimeSloth.Domain.Teams;
 using TimeSloth.Persistence;
 
-namespace TimeSloth.Hosting.Seeding;
+namespace TimeSloth.Seeding;
 
-// Dev-only seeder: idempotent by-name checks ensure a re-run leaves the DB
+// Baseline demo seeder: idempotent by-name checks ensure a re-run leaves the DB
 // stable. Seeds a default Mon–Fri 9–18 calendar (only if none exists), then
 // skills, tags, roles, 2 teams, 10 resources (5 per team), 5 projects with
 // varied commitment/status, and a spread of demands and coverage (covered +
 // uncovered, Tentative + Hard, overlapping + cross-project) so the plan-command API
 // (POST /api/plan/commands) has realistic data to exercise out of the box.
-// One resource is linked to the FakeAuth dev sub so skill-approval works.
-public static class DevSeeder
+//
+// Who may sign in is NOT part of the dataset: the caller passes the grants
+// (DemoSeedOptions), because the Development identities and a deployed tenant's
+// first owner have nothing in common. The caller also supplies the tenant
+// (TenantScope) and the audit identity (its ICurrentUserAccessor).
+public static class DemoSeeder
 {
-    private const string DevUserSub = "dev-user-001";
 
     private static readonly string[] SkillNames =
     [
@@ -71,98 +75,78 @@ public static class DevSeeder
         ("Echo R&D",        "ECO", ProjectType.Transform,   CommitmentLevel.Exploratory, false),
     ];
 
-    public static async Task SeedAsync(IServiceProvider services, ILogger logger)
+    public static async Task SeedAsync(IServiceProvider services, DemoSeedOptions options, ILogger logger)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         await using var scope = services.CreateAsyncScope();
-        var sp = scope.ServiceProvider;
+        var db = scope.ServiceProvider.GetRequiredService<TimeSlothDbContext>();
 
-        // AuditInterceptor reads ICurrentUserAccessor.Sub at SavingChanges
-        // time; the HTTP-backed accessor returns empty outside a request. Pin
-        // a fake HttpContext for the duration of seeding so audit fields get
-        // populated as "seeder".
-        var httpContextAccessor = sp.GetRequiredService<IHttpContextAccessor>();
-        httpContextAccessor.HttpContext = new DefaultHttpContext
-        {
-            User = new ClaimsPrincipal(new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, "seeder"),
-                new Claim(ClaimTypes.Name, "Dev Seeder")
-            ], "Seed"))
-        };
+        await EnsureMembershipsAsync(db, options.Memberships, logger);
 
-        try
-        {
-            var db = sp.GetRequiredService<TimeSlothDbContext>();
+        var calendarId = await EnsureDefaultCalendarAsync(db);
+        await EnsureSkillsAsync(db);
+        await EnsureTagsAsync(db);
+        await EnsureRolesAsync(db);
+        await EnsureTeamsAsync(db);
+        await EnsureResourcesAsync(db, calendarId, options.LinkedUserSub);
+        await EnsureProjectsAsync(db);
+        await EnsureAllocationsAsync(db);
 
-            await EnsureMembershipsAsync(db, sp.GetRequiredService<IConfiguration>(), logger);
-
-            var calendarId = await EnsureDefaultCalendarAsync(db);
-            await EnsureSkillsAsync(db);
-            await EnsureTagsAsync(db);
-            await EnsureRolesAsync(db);
-            await EnsureTeamsAsync(db);
-            await EnsureResourcesAsync(db, calendarId);
-            await EnsureProjectsAsync(db);
-            await EnsureAllocationsAsync(db);
-
-            logger.LogInformation("Dev seeding complete (calendar={CalendarId}).", calendarId);
-        }
-        finally
-        {
-            httpContextAccessor.HttpContext = null;
-        }
+        logger.LogInformation("Demo seeding complete (calendar={CalendarId}).", calendarId);
     }
 
     /// <summary>
-    /// Grants tenant ownership to the development identities (ADR-0030).
+    /// Writes only the grants, without the dataset — a deployed tenant needs its
+    /// first owner whether or not it gets demo data, or nobody can ever sign in to it.
+    /// </summary>
+    public static async Task SeedMembershipsAsync(
+        IServiceProvider services,
+        IReadOnlyList<MembershipGrant> grants,
+        ILogger logger)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TimeSlothDbContext>();
+
+        await EnsureMembershipsAsync(db, grants, logger);
+    }
+
+    /// <summary>
+    /// Writes the grants the caller decided on (ADR-0030). Idempotent by email:
+    /// an existing membership is never touched, so a re-run cannot demote,
+    /// re-invite or unclaim anybody.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Access is fail-close: an authenticated user with no membership is refused.
-    /// Somebody therefore has to be the first owner, and in development that is
-    /// seeded here rather than typed into the database by hand.
-    /// </para>
-    /// <para>
-    /// The two providers need different treatment. <b>FakeAuth</b>'s subject is
-    /// configuration, so its grant is created already claimed. <b>Zitadel</b>'s is
-    /// not knowable in advance — the identity provider mints it at first login —
-    /// so the admin gets a <i>pending</i> invite keyed by email, which the access
-    /// resolver claims the first time they sign in. Without that, the very first
-    /// real login on the Zitadel path would be a 403 with no way out.
-    /// </para>
+    /// Access is fail-close — an authenticated user with no membership is refused —
+    /// so somebody has to be the first owner, and that grant is written here rather
+    /// than typed into the database by hand. A grant with a subject is created
+    /// already claimed (FakeAuth, whose subject is configuration); one without is a
+    /// <i>pending</i> invite keyed by email, which the access resolver claims at
+    /// the holder's first sign-in, because a real identity provider mints the
+    /// subject only then.
     /// </remarks>
     private static async Task EnsureMembershipsAsync(
         TimeSlothDbContext db,
-        IConfiguration configuration,
+        IReadOnlyList<MembershipGrant> grants,
         ILogger logger)
     {
-        var fakeSub = configuration["FakeAuth:Sub"] ?? DevUserSub;
-        var fakeEmail = configuration["FakeAuth:Email"] ?? "dev@timesloth.local";
-
-        // Matches ZITADEL_FIRSTINSTANCE_ORG_HUMAN_EMAIL_ADDRESS in the AppHost.
-        var zitadelAdminEmail = configuration["Zitadel:AdminEmail"] ?? "admin@timesloth.local";
-
         var granted = new List<string>();
 
-        if (!await db.Memberships.AnyAsync(m => m.Email == fakeEmail))
+        foreach (var grant in grants)
         {
-            var fake = Membership.Invite(fakeEmail, AppRole.Owner, "seeder");
-            fake.ClaimBy(fakeSub, "Dev User");
-            db.Memberships.Add(fake);
-            granted.Add(fakeEmail);
-        }
+            if (await db.Memberships.AnyAsync(m => m.Email == grant.Email)) continue;
 
-        if (!string.Equals(zitadelAdminEmail, fakeEmail, StringComparison.OrdinalIgnoreCase) &&
-            !await db.Memberships.AnyAsync(m => m.Email == zitadelAdminEmail))
-        {
-            db.Memberships.Add(Membership.Invite(zitadelAdminEmail, AppRole.Owner, "seeder"));
-            granted.Add(zitadelAdminEmail);
+            var membership = Membership.Invite(grant.Email, grant.Role, "seeder");
+            if (grant.ClaimedBySub is not null)
+                membership.ClaimBy(grant.ClaimedBySub, grant.DisplayName ?? grant.Email);
+            db.Memberships.Add(membership);
+            granted.Add($"{grant.Email} ({grant.Role}{(grant.ClaimedBySub is null ? ", pending" : string.Empty)})");
         }
 
         if (granted.Count == 0) return;
 
         await db.SaveChangesAsync();
-        logger.LogInformation("Seeded owner membership(s) for {Emails}.", string.Join(", ", granted));
+        logger.LogInformation("Seeded membership(s): {Grants}.", string.Join(", ", granted));
     }
 
     private static async Task<Guid> EnsureDefaultCalendarAsync(TimeSlothDbContext db)
@@ -255,7 +239,7 @@ public static class DevSeeder
         await db.SaveChangesAsync();
     }
 
-    private static async Task EnsureResourcesAsync(TimeSlothDbContext db, Guid calendarId)
+    private static async Task EnsureResourcesAsync(TimeSlothDbContext db, Guid calendarId, string? linkedUserSub)
     {
         var teamByName = await db.Teams.ToDictionaryAsync(t => t.Name, t => t.Id);
         var roleByName = await db.Roles.ToDictionaryAsync(r => r.Name, r => r.Id);
@@ -274,7 +258,9 @@ public static class DevSeeder
             if (resource.RoleId is null && roleByName.TryGetValue(roleName, out var roleId))
                 resource.AssignToRole(roleId);
 
-            if (name == "Mario Rossi") resource.LinkToUser(DevUserSub);
+            // One resource can stand for the signed-in user, so the self-service
+            // gestures that need a linked person (skill approval) have one.
+            if (name == "Mario Rossi" && linkedUserSub is not null) resource.LinkToUser(linkedUserSub);
 
             if (isNew)
             {

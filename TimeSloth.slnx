@@ -6,7 +6,9 @@
     <Project Path="src/TimeSloth.Domain/TimeSloth.Domain.csproj" />
     <Project Path="src/TimeSloth.Hosting/TimeSloth.Hosting.csproj" />
     <Project Path="src/TimeSloth.Http/TimeSloth.Http.csproj" />
+    <Project Path="src/TimeSloth.Ops/TimeSloth.Ops.csproj" />
     <Project Path="src/TimeSloth.Persistence/TimeSloth.Persistence.csproj" />
+    <Project Path="src/TimeSloth.Seeding/TimeSloth.Seeding.csproj" />
     <Project Path="src/TimeSloth.ServiceDefaults/TimeSloth.ServiceDefaults.csproj" />
     <Project Path="src/TimeSloth.Services/TimeSloth.Services.csproj" />
     <Project Path="src/TimeSloth.SignalWorker/TimeSloth.SignalWorker.csproj" />

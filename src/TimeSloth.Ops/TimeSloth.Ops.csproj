@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Operations on a deployed database: preflight, grants, migrations,
+       verification, tenant registration and demo data. Run from a workstation or
+       a pipeline, never as a service. deploy/db/first-deploy.ps1 drives it. -->
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Generic host, configuration and console logging, as in the signal worker. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TimeSloth.Seeding\TimeSloth.Seeding.csproj" />
+    <ProjectReference Include="..\TimeSloth.Persistence\TimeSloth.Persistence.csproj" />
+    <ProjectReference Include="..\TimeSloth.Domain\TimeSloth.Domain.csproj" />
+    <ProjectReference Include="..\TimeSloth.Common\TimeSloth.Common.csproj" />
+  </ItemGroup>
+
+</Project>
