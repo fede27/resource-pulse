@@ -30,22 +30,17 @@ public sealed partial class OpsConnections
 
     public static OpsConnections From(IConfiguration configuration)
     {
-        var owner = new NpgsqlConnectionStringBuilder
-        {
-            Host = Required(configuration, "Db:Host"),
-            Port = configuration.GetValue("Db:Port", 5432),
-            Database = Required(configuration, "Db:Database"),
-            Username = Required(configuration, "Db:OwnerUser"),
-            Password = Required(configuration, "Db:OwnerPassword"),
-            SslMode = Enum.Parse<SslMode>(configuration["Db:SslMode"] ?? nameof(SslMode.VerifyFull), ignoreCase: true),
-            RootCertificate = NullIfEmpty(configuration["Db:RootCertificate"]),
-            ApplicationName = "timesloth-ops",
-            Timeout = 15,
-            CommandTimeout = 300,
-            // A small instance has a small connection budget; Ops is one short-lived
-            // process and never needs more than a handful.
-            MaxPoolSize = 5
-        }.ConnectionString;
+        // Where the database is and how to trust it: the same answer the hosts get.
+        var ownerBuilder = AppDbConnection.Endpoint(configuration);
+        ownerBuilder.Username = Required(configuration, "Db:OwnerUser");
+        ownerBuilder.Password = Required(configuration, "Db:OwnerPassword");
+        ownerBuilder.ApplicationName = "timesloth-ops";
+        ownerBuilder.Timeout = 15;
+        ownerBuilder.CommandTimeout = 300;
+        // A small instance has a small connection budget; Ops is one short-lived
+        // process and never needs more than a handful.
+        ownerBuilder.MaxPoolSize = 5;
+        var owner = ownerBuilder.ConnectionString;
 
         var withOwner = new ConfigurationBuilder()
             .AddConfiguration(configuration)

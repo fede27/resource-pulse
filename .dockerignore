@@ -1,0 +1,28 @@
+# Build context for deploy/app/Dockerfile. What must never reach an image is
+# listed first: dev identity files carry tokens, env files carry settings that
+# would silently override the build arguments.
+**/zitadel-dev.json
+**/.env
+**/.env.*
+**/*.pat
+**/*token*.txt
+**/appsettings.Development.json
+deploy-zita.ps1
+out_of_git/
+
+# Not needed to build.
+.git/
+.github/
+.vs/
+.vscode/
+.claude/
+.VSCodeCounter/
+docs/
+tests/
+deploy/
+**/*.md
+**/bin/
+**/obj/
+**/node_modules/
+src/frontend/dist/
+src/frontend/coverage/

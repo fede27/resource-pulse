@@ -41,7 +41,10 @@ public static class PersistenceSetup
         }
         builder.Services.AddScoped(typeof(IRepository<,>), typeof(Repository<,>));
 
-        var connections = AppDbConnection.Resolve(builder.Configuration, builder.Environment.IsDevelopment());
+        // Deployed: the application role alone; the owner credentials are refused
+        // (AppDbConnection.ResolveForHost). Development: derived from Aspire's owner.
+        var connections = AppDbConnection.ResolveForHost(
+            builder.Configuration, builder.Environment.IsDevelopment(), "timesloth-api");
         builder.Services.AddSingleton(connections);
 
         builder.AddNpgsqlDbContext<TimeSlothDbContext>(AppDbConnection.ResourceName, settings =>

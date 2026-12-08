@@ -41,7 +41,9 @@ builder.Services.AddSingleton<IDbContextOptionsConfiguration<TimeSlothDbContext>
 // perfectly configured. This process writes; it must be constrained. The
 // derivation is shared with the API (AppDbConnection, in Persistence): it used to
 // be a second copy here, which is one copy too many for a rule this load-bearing.
-var connections = AppDbConnection.Resolve(builder.Configuration, builder.Environment.IsDevelopment());
+// Deployed, it holds the application role alone — never the owner (ResolveForHost refuses it).
+var connections = AppDbConnection.ResolveForHost(
+    builder.Configuration, builder.Environment.IsDevelopment(), "timesloth-worker");
 
 builder.AddNpgsqlDbContext<TimeSlothDbContext>(AppDbConnection.ResourceName, settings =>
 {
@@ -74,6 +76,11 @@ builder.Services.AddSingleton(new SweepOptions(
     TimeSpan.FromSeconds(builder.Configuration.GetValue("Signals:InitialDelaySeconds", 20))));
 
 builder.Services.AddHostedService<SignalSweepWorker>();
+
+// Deployed as a Serverless Container, which needs a port to answer (ProbeListener).
+if (int.TryParse(builder.Configuration["PORT"], out var probePort))
+    builder.Services.AddHostedService(sp =>
+        new ProbeListener(sp.GetRequiredService<ILogger<ProbeListener>>(), probePort));
 
 var host = builder.Build();
 host.Run();

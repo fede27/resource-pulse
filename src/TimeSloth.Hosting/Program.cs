@@ -51,6 +51,8 @@ builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AccessDenie
 // user — so it lives here, in the API, and never in the browser.
 builder.AddTimeSlothForwardedHeaders();
 builder.AddTimeSlothLoginClient();
+// Protects the pending-login cookie. In memory outside Development: one instance.
+builder.AddTimeSlothDataProtection();
 
 // ── Ambient request state ───────────────────────────────────────────────────
 
@@ -94,6 +96,10 @@ await app.RunTimeSlothDevBootstrapAsync();
 app.UseTimeSlothForwardedHeaders();
 
 app.UseExceptionHandler();
+
+// The built SPA, when the image carries one (wwwroot). Before authentication: the
+// shell is the same anonymous bytes for everyone; data is read through /api.
+app.UseTimeSlothSpa();
 
 app.UseTimeSlothSwagger();
 
