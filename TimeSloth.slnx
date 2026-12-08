@@ -12,6 +12,7 @@
     <Project Path="src/TimeSloth.ServiceDefaults/TimeSloth.ServiceDefaults.csproj" />
     <Project Path="src/TimeSloth.Services/TimeSloth.Services.csproj" />
     <Project Path="src/TimeSloth.SignalWorker/TimeSloth.SignalWorker.csproj" />
+    <Project Path="src/TimeSloth.Zitadel/TimeSloth.Zitadel.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/TimeSloth.Domain.Tests/TimeSloth.Domain.Tests.csproj" />

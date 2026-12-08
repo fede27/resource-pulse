@@ -44,10 +44,16 @@
     was issued for the instance.
 
 .PARAMETER OrganizationId
-    The identity organization the tenant is mapped to. Zitadel does not exist yet,
-    so this is a placeholder, re-pointed later with a single UPDATE on
-    control_plane.tenants (ADR-0029: the organization id is a lookup key, never the
-    tenant id, and no tenant data changes when it moves).
+    The identity organization the tenant is mapped to. Before Zitadel exists this
+    is a placeholder (the default); once it does, run the script again with the
+    real organization id and -RelinkFrom set to the placeholder (ADR-0029: the
+    organization id is a lookup key, never the tenant id, and no tenant data
+    changes when it moves).
+
+.PARAMETER RelinkFrom
+    Re-points the tenant currently mapped to this organization id at
+    -OrganizationId, before step 5. Idempotent: once -OrganizationId is mapped it
+    writes nothing. provision-identity.ps1 prints the command line to use.
 
 .PARAMETER SkipDemoData
     Skips the demo dataset. The Owner invite is written regardless: without it the
@@ -80,6 +86,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $OwnerEmail,
     [string] $TenantName = 'TimeSloth',
     [string] $OrganizationId = 'pending-zitadel-org',
+    [string] $RelinkFrom,
     [switch] $SkipDemoData,
     [switch] $PreflightOnly,
     [switch] $Force,
@@ -169,13 +176,16 @@ try {
 
     if (-not $Force) {
         Write-Host ''
-        $answer = Read-Host "Write grants, schema, tenant '$TenantName' and $(if ($SkipDemoData) { 'NO demo data' } else { 'demo data' }) to $DbHost`:$Port/$Database? Type yes to continue"
+        $answer = Read-Host "Write grants, schema, tenant '$TenantName' and $(if ($SkipDemoData) { 'NO demo data' } else { 'demo data' }) to $($DbHost):$($Port)/$($Database)? Type yes to continue"
         if ($answer -ne 'yes') { Write-Host 'Stopped. Nothing was written.'; return }
     }
 
     Invoke-Ops '2/8 Grants' @('grant')
     Invoke-Ops '3/8 Migrations' @('migrate')
     Invoke-Ops '4/8 Verification' @('verify')
+    if ($RelinkFrom) {
+        Invoke-Ops '5/8 Tenant relink' @('relink-tenant', '--from-org', $RelinkFrom, '--to-org', $OrganizationId)
+    }
     Invoke-Ops '5/8 Tenant' @('register-tenant', '--org-id', $OrganizationId, '--name', $TenantName)
     Invoke-Ops '6/8 Owner invite' @('invite-owner', '--org-id', $OrganizationId, '--email', $OwnerEmail)
 
@@ -189,8 +199,8 @@ try {
     Write-Host "Done. Tenant '$TenantName' is mapped to organization '$OrganizationId'." -ForegroundColor Green
     Write-Host "$OwnerEmail holds a pending Owner invite, claimed at their first sign-in."
     if ($OrganizationId -eq 'pending-zitadel-org') {
-        Write-Host 'Once the Zitadel organization exists, re-point the tenant to it:'
-        Write-Host "  UPDATE control_plane.tenants SET identity_organization_id = '<zitadel org id>' WHERE identity_organization_id = '$OrganizationId';"
+        Write-Host 'Once the Zitadel organization exists, run this script again with'
+        Write-Host "  -OrganizationId <zitadel org id> -RelinkFrom $OrganizationId"
     }
 }
 finally {

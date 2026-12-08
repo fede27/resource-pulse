@@ -19,19 +19,28 @@ using TimeSloth.Persistence.Tenancy;
 //   verify           read-only: RLS on every tenant table, the role's privileges
 //   register-tenant  --org-id <id> --name <name>
 //   invite-owner     --org-id <id> --email <email>
+//   relink-tenant    --from-org <id> --to-org <id>   (owner connection; lookup key only)
 //   seed-demo        --org-id <id>
 //   smoke            --org-id <id> [--expect-demo-data true]
 //
+//   provision-identity --issuer <https origin> --app-origin <https origin> --out-dir <dir>
+//                    Zitadel only, no database: project, SPA + API applications,
+//                    login client and its token (deploy/zitadel/provision-identity.ps1).
+//
 // Settings come from the environment (deploy/db/first-deploy.ps1 sets them):
 // Db__Host, Db__Port, Db__Database, Db__OwnerUser, Db__OwnerPassword, Db__SslMode,
-// Db__RootCertificate, Tenancy__AppDbRole, Tenancy__AppDbPassword.
+// Db__RootCertificate, Tenancy__AppDbRole, Tenancy__AppDbPassword; and for
+// provision-identity Zitadel__ProvisionerToken, the first instance's machine-user PAT.
 
 var command = args.FirstOrDefault();
 if (command is null or "help" or "--help")
 {
-    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke> [--option value]...");
+    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|relink-tenant|invite-owner|seed-demo|smoke|provision-identity> [--option value]...");
     return 2;
 }
+
+// The only command that never opens the database, and so must not demand its settings.
+var needsDatabase = command != "provision-identity";
 
 // The command name is positional; everything after it is --key value configuration.
 var builder = Host.CreateApplicationBuilder(args.Skip(1).ToArray());
@@ -49,15 +58,18 @@ builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Migrations", LogLevel.I
 // one-shot write of a fixed dataset that is noise, not a signal.
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Query", LogLevel.Error);
 
-OpsConnections connections;
-try
+OpsConnections connections = null!;
+if (needsDatabase)
 {
-    connections = OpsConnections.From(builder.Configuration);
-}
-catch (InvalidOperationException ex)
-{
-    Console.Error.WriteLine(ex.Message);
-    return 2;
+    try
+    {
+        connections = OpsConnections.From(builder.Configuration);
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 2;
+    }
 }
 
 // Composition for the commands that write tenant data: the same interceptors as
@@ -71,6 +83,8 @@ builder.Services.AddSingleton<TenantStampInterceptor>();
 builder.Services.AddSingleton<TenantSessionInterceptor>();
 builder.Services.AddSingleton<IDbContextOptionsConfiguration<TimeSlothDbContext>,
     TimeSlothDbContextOptionsConfiguration>();
+// The lambda runs when a context is first resolved, i.e. only by commands that
+// built the connections above.
 builder.Services.AddDbContext<TimeSlothDbContext>(o => o.UseNpgsql(connections.Application));
 
 using var host = builder.Build();
@@ -95,6 +109,17 @@ try
             return await DatabaseCommands.VerifyAsync(connections);
         case "register-tenant":
             return await TenantCommands.RegisterTenantAsync(connections, Option("org-id"), Option("name"));
+        case "relink-tenant":
+            return await TenantCommands.RelinkTenantAsync(connections, Option("from-org"), Option("to-org"));
+        case "provision-identity":
+            return await IdentityCommands.ProvisionAsync(
+                configuration["Zitadel:ProvisionerToken"] is { Length: > 0 } provisionerToken
+                    ? provisionerToken
+                    : throw new UsageException("provision-identity requires the environment variable Zitadel__ProvisionerToken."),
+                Option("issuer"),
+                Option("app-origin"),
+                Option("out-dir"),
+                configuration.GetValue("allow-http", false));
         case "invite-owner":
             return await TenantCommands.InviteOwnerAsync(host.Services, connections, Option("org-id"), Option("email"));
         case "seed-demo":

@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Operations on a deployed database: preflight, grants, migrations,
-       verification, tenant registration and demo data. Run from a workstation or
-       a pipeline, never as a service. deploy/db/first-deploy.ps1 drives it. -->
+  <!-- Operations on a deployed database and identity provider: preflight, grants,
+       migrations, verification, tenant registration and relinking, demo data, and
+       the Zitadel project/applications/login client. Run from a workstation or a
+       pipeline, never as a service. deploy/db/first-deploy.ps1 and
+       deploy/zitadel/provision-identity.ps1 drive it. -->
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -18,6 +20,7 @@
     <ProjectReference Include="..\TimeSloth.Persistence\TimeSloth.Persistence.csproj" />
     <ProjectReference Include="..\TimeSloth.Domain\TimeSloth.Domain.csproj" />
     <ProjectReference Include="..\TimeSloth.Common\TimeSloth.Common.csproj" />
+    <ProjectReference Include="..\TimeSloth.Zitadel\TimeSloth.Zitadel.csproj" />
   </ItemGroup>
 
 </Project>

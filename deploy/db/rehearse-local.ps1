@@ -115,6 +115,28 @@ GRANT CONNECT ON DATABASE timesloth TO timesloth_app;
 
     Write-Host ''
     Write-Host 'Second run passed.' -ForegroundColor Green
+
+    # Zitadel arrives after the database: the placeholder organization is re-pointed
+    # by running the same script with -RelinkFrom, twice (the second must be a no-op),
+    # and the tenant must be the SAME row afterwards - only its lookup key moves.
+    $tenantBefore = (Invoke-Native { & docker exec -e PGPASSWORD=$superPassword $container psql -tA -U postgres -d timesloth -c 'SELECT id FROM control_plane.tenants' }) -join ''
+    foreach ($round in 'first', 'second') {
+        Write-Host ''
+        Write-Host "Relinking the tenant to the identity organization ($round run) ..." -ForegroundColor Cyan
+        & (Join-Path $PSScriptRoot 'first-deploy.ps1') `
+            -DbHost 'localhost' -Port $HostPort `
+            -SslMode Disable -AllowPlaintext -Force `
+            -OwnerEmail 'owner@rehearsal.local' `
+            -OrganizationId 'rehearsal-zitadel-org' -RelinkFrom 'pending-zitadel-org' `
+            -SkipDemoData:$SkipDemoData
+    }
+    $tenants = (Invoke-Native { & docker exec -e PGPASSWORD=$superPassword $container psql -tA -U postgres -d timesloth -c 'SELECT id || ''|'' || identity_organization_id FROM control_plane.tenants' }) -join ''
+    if ($tenants -ne "$tenantBefore|rehearsal-zitadel-org") {
+        throw "Relink rehearsal FAILED: expected the one tenant $tenantBefore mapped to rehearsal-zitadel-org, found '$tenants'."
+    }
+
+    Write-Host ''
+    Write-Host "Relink passed: tenant $tenantBefore now maps to rehearsal-zitadel-org." -ForegroundColor Green
 }
 finally {
     $env:TIMESLOTH_OWNER_PASSWORD = $null

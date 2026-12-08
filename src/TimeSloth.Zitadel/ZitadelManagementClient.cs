@@ -3,15 +3,16 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace TimeSloth.DevBootstrap;
+namespace TimeSloth.Zitadel;
 
 /// <summary>
-/// A thin, idempotent wrapper over the slice of the Zitadel Management API the
-/// dev bootstrap needs.
+/// A thin, idempotent wrapper over the slice of the Zitadel Management API we
+/// provision with: the dev bootstrap against the local instance, and
+/// <c>TimeSloth.Ops provision-identity</c> against a deployed one.
 /// </summary>
 /// <remarks>
-/// Every <c>Ensure*</c> method searches before it creates. Re-running the
-/// bootstrap N times must converge on the same objects rather than accumulate
+/// Every <c>Ensure*</c> method searches before it creates. Re-running either
+/// caller N times must converge on the same objects rather than accumulate
 /// duplicates — Zitadel happily accepts two projects with the same name, so
 /// idempotence has to be enforced here, not hoped for.
 /// </remarks>
@@ -120,6 +121,7 @@ public sealed class ZitadelManagementClient(HttpClient http, string personalAcce
         IReadOnlyList<string> redirectUris,
         IReadOnlyList<string> postLogoutUris,
         string loginBaseUri,
+        bool devMode,
         CancellationToken ct)
     {
         var config = new Dictionary<string, object>
@@ -140,8 +142,9 @@ public sealed class ZitadelManagementClient(HttpClient http, string personalAcce
             ["idTokenRoleAssertion"] = false,
             ["idTokenUserinfoAssertion"] = false,
             // devMode relaxes the redirect-URI checks so plain http://localhost
-            // is accepted. Dev only.
-            ["devMode"] = true,
+            // is accepted. Dev only: a deployed instance gets HTTPS URIs and the
+            // checks stay on.
+            ["devMode"] = devMode,
             // Auth requests for THIS application are redirected here instead of
             // to Zitadel's hosted login (ADR-0031).
             ["loginVersion"] = new { loginV2 = new { baseUri = loginBaseUri } }

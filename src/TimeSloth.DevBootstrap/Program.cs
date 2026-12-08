@@ -5,7 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using TimeSloth.DevBootstrap;
+using TimeSloth.Zitadel;
 using TimeSloth.Domain.Tenancy;
 using TimeSloth.Persistence.ControlPlane;
 
@@ -70,6 +70,7 @@ var spaClientId = await zitadel.EnsureSpaApplicationAsync(
     ],
     [Required(config, "Bootstrap:SpaPostLogoutUri")],
     Required(config, "Bootstrap:SpaLoginUri"),
+    devMode: true,
     ct);
 
 var apiClientId = await zitadel.EnsureApiApplicationAsync(projectId, "timesloth-api", ct);

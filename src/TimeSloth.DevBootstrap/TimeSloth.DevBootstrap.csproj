@@ -16,6 +16,7 @@
     <ProjectReference Include="..\TimeSloth.Domain\TimeSloth.Domain.csproj" />
     <ProjectReference Include="..\TimeSloth.Common\TimeSloth.Common.csproj" />
     <ProjectReference Include="..\TimeSloth.ServiceDefaults\TimeSloth.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\TimeSloth.Zitadel\TimeSloth.Zitadel.csproj" />
   </ItemGroup>
 
 </Project>

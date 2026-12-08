@@ -33,6 +33,33 @@ public static class TenantCommands
     }
 
     /// <summary>
+    /// Re-points the tenant from a placeholder (or former) organization to the real
+    /// one. Only the lookup key changes; no tenant data is touched. Idempotent: once
+    /// the target organization is mapped, it reports so and writes nothing.
+    /// </summary>
+    public static async Task<int> RelinkTenantAsync(OpsConnections connections, string fromOrganizationId, string toOrganizationId)
+    {
+        Report.Section("Tenant relink");
+        var report = new Report();
+
+        if (fromOrganizationId == toOrganizationId)
+        {
+            report.Ok($"Nothing to relink: source and target are both {toOrganizationId}");
+            return report.ExitCode;
+        }
+
+        var result = await OwnerDatabase.RelinkTenantAsync(connections.Owner, fromOrganizationId, toOrganizationId);
+        if (result is null)
+            report.Fail($"No tenant is mapped to {fromOrganizationId} or to {toOrganizationId}: run register-tenant first.");
+        else if (result.Value.Moved)
+            report.Ok($"Tenant {result.Value.TenantId} re-pointed from {fromOrganizationId} to {toOrganizationId}");
+        else
+            report.Ok($"Tenant {result.Value.TenantId} already mapped to {toOrganizationId} (left unchanged)");
+
+        return report.ExitCode;
+    }
+
+    /// <summary>
     /// Invites the first owner, pending until their first sign-in. Without it the
     /// tenant is fail-close for everybody, demo data or not.
     /// </summary>

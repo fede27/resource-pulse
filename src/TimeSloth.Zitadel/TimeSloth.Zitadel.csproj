@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The slice of the Zitadel Management API we provision with. Shared by the dev
+       bootstrap (Aspire, local instance) and TimeSloth.Ops (provision-identity, a
+       deployed instance): one search-then-create contract, two callers. -->
+
+</Project>

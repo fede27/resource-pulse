@@ -56,6 +56,48 @@ public static class OwnerDatabase
         return (tenant.Id, true);
     }
 
+    /// <summary>
+    /// Re-points the tenant mapped to <paramref name="fromOrganizationId"/> at
+    /// <paramref name="toOrganizationId"/> (ADR-0029: the organization id is a lookup
+    /// key, so the tenant id and every planning row stay where they are).
+    /// </summary>
+    /// <returns>
+    /// The tenant and whether this call moved it; <c>null</c> when neither
+    /// organization is mapped. Idempotent: once the target is mapped, a re-run
+    /// changes nothing — even if the old key no longer exists.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// Both organizations are mapped, to different tenants: relinking would leave two
+    /// tenants on one organization, which the unique index refuses anyway. That is a
+    /// decision for a person, not for a re-run.
+    /// </exception>
+    public static async Task<(Guid TenantId, bool Moved)?> RelinkTenantAsync(
+        string ownerConnectionString,
+        string fromOrganizationId,
+        string toOrganizationId,
+        CancellationToken ct = default)
+    {
+        await using var control = CreateControlPlaneContext(ownerConnectionString);
+
+        var target = await control.Tenants
+            .FirstOrDefaultAsync(t => t.IdentityOrganizationId == toOrganizationId, ct);
+        var source = await control.Tenants
+            .FirstOrDefaultAsync(t => t.IdentityOrganizationId == fromOrganizationId, ct);
+
+        if (target is not null && source is not null && target.Id != source.Id)
+            throw new InvalidOperationException(
+                $"Organization {toOrganizationId} is already mapped to tenant {target.Id}, and " +
+                $"{fromOrganizationId} to tenant {source.Id}. Relinking would map two tenants to one " +
+                "organization; decide which one survives by hand.");
+
+        if (target is not null) return (target.Id, false);
+        if (source is null) return null;
+
+        source.RelinkIdentityOrganization(toOrganizationId);
+        await control.SaveChangesAsync(ct);
+        return (source.Id, true);
+    }
+
     /// <summary>The tenant mapped to <paramref name="identityOrganizationId"/>, or null.</summary>
     public static async Task<Guid?> FindTenantAsync(
         string ownerConnectionString,
