@@ -14,6 +14,9 @@
     <!-- Security pin (see Directory.Packages.props): overrides the vulnerable
          transitive Microsoft.OpenApi pulled in by Swashbuckle. -->
     <PackageReference Include="Microsoft.OpenApi" />
+    <!-- Security pin: overrides the vulnerable Microsoft.Bcl.Cryptography that
+         JwtBearer pulls in through Microsoft.IdentityModel.Tokens. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
   </ItemGroup>
 
   <ItemGroup>
