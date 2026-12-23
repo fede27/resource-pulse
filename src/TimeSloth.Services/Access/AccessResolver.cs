@@ -12,9 +12,11 @@ namespace TimeSloth.Services.Access;
 /// <remarks>
 /// <para>
 /// Two lookups, in order: by identity subject, then — only for a subject that
-/// matches nothing — by the principal's email address, which claims a pending
-/// invite. The second exists because a grant is necessarily written before its
-/// holder has ever signed in, when their subject identifier does not exist yet.
+/// matches nothing — by the principal's <b>verified</b> email address, which claims
+/// a pending invite. The second exists because a grant is necessarily written
+/// before its holder has ever signed in, when their subject identifier does not
+/// exist yet. The address comes from <see cref="IVerifiedProfileSource"/>, never
+/// from the access token, which does not carry it (see there).
 /// </para>
 /// <para>
 /// <b>Ordering matters</b>: this reads a tenant-scoped, RLS-protected table, so it
@@ -26,6 +28,7 @@ namespace TimeSloth.Services.Access;
 public sealed class AccessResolver(
     ICurrentUserAccessor currentUser,
     ITenantContext tenantContext,
+    IVerifiedProfileSource profiles,
     TimeSlothDbContext db) : IAccessResolver
 {
     public async Task<AccessResolution> ResolveAsync(CancellationToken ct = default)
@@ -55,16 +58,19 @@ public sealed class AccessResolver(
     /// </summary>
     private async Task<AccessResolution> ClaimPendingInviteAsync(CurrentUser user, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(user.Email))
+        var profile = await profiles.GetAsync(ct);
+        if (profile is null || string.IsNullOrWhiteSpace(profile.Email))
             return AccessResolution.NotAMember;
 
         var pending = await db.Memberships
-            .FirstOrDefaultAsync(m => m.Email == user.Email && m.UserSub == null, ct);
+            .FirstOrDefaultAsync(m => m.Email == profile.Email && m.UserSub == null, ct);
 
         if (pending is null)
             return AccessResolution.NotAMember;
 
-        pending.ClaimBy(user.Sub, user.Name);
+        pending.ClaimBy(
+            user.Sub,
+            string.IsNullOrWhiteSpace(profile.Name) ? NullIfEmpty(user.Name) : profile.Name);
 
         try
         {
@@ -91,4 +97,7 @@ public sealed class AccessResolver(
 
         return AccessResolution.Member(pending.Role, pending.Id);
     }
+
+    private static string? NullIfEmpty(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
 }

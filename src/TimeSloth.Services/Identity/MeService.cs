@@ -12,6 +12,7 @@ namespace TimeSloth.Services.Identity;
 public sealed class MeService(
     ICurrentUserAccessor currentUser,
     ICurrentAccess currentAccess,
+    IVerifiedProfileSource profiles,
     TimeSlothDbContext db) : IMeService
 {
     public async Task<ServiceResult<MeDto>> GetAsync(CancellationToken ct = default)
@@ -36,12 +37,19 @@ public sealed class MeService(
                 .Select(r => r.Name)
                 .FirstOrDefaultAsync(ct);
 
+        // The access token carries neither email nor name with Zitadel: both come
+        // from the identity provider's verified profile (IVerifiedProfileSource).
+        // The address shown is the one an invite must use, so an unverified one is
+        // not shown at all — it could not claim anything.
+        var profile = await profiles.GetAsync(ct);
+        var name = string.IsNullOrWhiteSpace(user.Name) ? profile?.Name ?? string.Empty : user.Name;
+
         return ServiceResult<MeDto>.Success(new MeDto
         {
             IsAuthenticated = true,
             Sub = user.Sub,
-            Email = user.Email,
-            Name = resource?.Name ?? user.Name,
+            Email = profile?.Email ?? string.Empty,
+            Name = resource?.Name ?? name,
             ResourceId = resource?.Id,
             RoleId = resource?.RoleId,
             RoleName = roleName,

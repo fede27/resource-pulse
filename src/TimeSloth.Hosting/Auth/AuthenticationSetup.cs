@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using TimeSloth.Services.Access;
 
 namespace TimeSloth.Hosting.Auth;
 
@@ -49,6 +50,9 @@ public static class AuthenticationSetup
             .AddScheme<FakeAuthenticationOptions, FakeAuthenticationHandler>(
                 FakeAuthenticationDefaults.SchemeName,
                 opts => builder.Configuration.GetSection("FakeAuth").Bind(opts));
+
+        // FakeAuth's own claims are the verified profile: the developer wrote them.
+        builder.Services.AddScoped<IVerifiedProfileSource, FakeAuthVerifiedProfileSource>();
     }
 
     private static void AddZitadelAuthentication(this WebApplicationBuilder builder)
@@ -106,5 +110,11 @@ public static class AuthenticationSetup
                     RoleClaimType = "urn:timesloth:roles-not-from-idp"
                 };
             });
+
+        // The access token carries no email: the verified address that claims an
+        // invite comes from userinfo (see ZitadelUserInfoProfileSource).
+        builder.Services.AddHttpClient(ZitadelUserInfoProfileSource.HttpClientName, client =>
+            client.Timeout = TimeSpan.FromSeconds(10));
+        builder.Services.AddScoped<IVerifiedProfileSource, ZitadelUserInfoProfileSource>();
     }
 }

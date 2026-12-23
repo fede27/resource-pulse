@@ -105,7 +105,10 @@ foreach ($target in 'app', 'worker') {
     Write-Host "### Building $image" -ForegroundColor Cyan
     # --pull: the base images carry the .NET runtime, so a stale cached copy would
     # ship an unpatched runtime (CVE-2026-128145 was fixed in 10.0.16).
-    Invoke-Native { & docker build --pull -f (Join-Path $repoRoot 'deploy\app\Dockerfile') --target $target -t $image @buildArgs $repoRoot }
+    # --provenance=false: with the attestation Docker pushes an OCI index, and the
+    # Scaleway console reads the index instead of the image - 5 KB and an empty
+    # ENTRYPOINT on screen. Without it the push is a single plain manifest.
+    Invoke-Native { & docker build --pull --provenance=false -f (Join-Path $repoRoot 'deploy\app\Dockerfile') --target $target -t $image @buildArgs $repoRoot }
     if ($LASTEXITCODE -ne 0) { throw "docker build of $target failed (exit $LASTEXITCODE)." }
     $images[$target] = $image
 }

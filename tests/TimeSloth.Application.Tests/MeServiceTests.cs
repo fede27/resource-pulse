@@ -28,6 +28,13 @@ public class MeServiceTests
         public bool Has(AppRole required) => Role is { } r && r >= required;
     }
 
+    private sealed class StubProfiles(VerifiedProfile? profile) : IVerifiedProfileSource
+    {
+        public Task<VerifiedProfile?> GetAsync(CancellationToken ct = default) => Task.FromResult(profile);
+    }
+
+    private static readonly IVerifiedProfileSource NoProfile = new StubProfiles(null);
+
     private static CurrentUser User(string sub, string name = "Claim Name", string email = "u@x") =>
         new(sub, email, name, new Dictionary<string, string>());
 
@@ -52,6 +59,7 @@ public class MeServiceTests
         var svc = new MeService(
             new StubCurrentUser(true, User("sub-123", name: "Ignored Claim")),
             new StubAccess(AppRole.Planner),
+            NoProfile,
             db);
         var me = (await svc.GetAsync()).Value;
 
@@ -70,6 +78,7 @@ public class MeServiceTests
         var svc = new MeService(
             new StubCurrentUser(true, User("unknown-sub", name: "Dev User")),
             new StubAccess(AppRole.Viewer),
+            NoProfile,
             db);
 
         var me = (await svc.GetAsync()).Value;
@@ -88,7 +97,7 @@ public class MeServiceTests
     public async Task AccessRole_ComesFromTheMembershipStore(AppRole role)
     {
         var db = NewDb();
-        var svc = new MeService(new StubCurrentUser(true, User("sub-x")), new StubAccess(role), db);
+        var svc = new MeService(new StubCurrentUser(true, User("sub-x")), new StubAccess(role), NoProfile, db);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -103,7 +112,7 @@ public class MeServiceTests
     public async Task AuthenticatedNonMember_IsAuthenticatedButNotAMember()
     {
         var db = NewDb();
-        var svc = new MeService(new StubCurrentUser(true, User("stranger")), new StubAccess(null), db);
+        var svc = new MeService(new StubCurrentUser(true, User("stranger")), new StubAccess(null), NoProfile, db);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -119,6 +128,7 @@ public class MeServiceTests
         var svc = new MeService(
             new StubCurrentUser(false, CurrentUser.Anonymous),
             new StubAccess(null),
+            NoProfile,
             db);
 
         var me = (await svc.GetAsync()).Value;
@@ -126,5 +136,40 @@ public class MeServiceTests
         me.IsAuthenticated.Should().BeFalse();
         me.ResourceId.Should().BeNull();
         me.IsMember.Should().BeFalse();
+    }
+
+    // Zitadel's access token carries neither email nor name: /api/me shows the
+    // verified profile's, because that address is the one an invite must use.
+    [Fact]
+    public async Task EmailAndName_ComeFromTheVerifiedProfile_WhenTheTokenHasNone()
+    {
+        var db = NewDb();
+        var svc = new MeService(
+            new StubCurrentUser(true, User("zitadel-sub", name: "", email: "")),
+            new StubAccess(null),
+            new StubProfiles(new VerifiedProfile("anna@x.com", "Anna Blu")),
+            db);
+
+        var me = (await svc.GetAsync()).Value;
+
+        me.Email.Should().Be("anna@x.com");
+        me.Name.Should().Be("Anna Blu");
+    }
+
+    // An address the provider does not vouch for could not claim an invite, so it
+    // is not shown as the one to be invited with.
+    [Fact]
+    public async Task NoVerifiedProfile_ShowsNoEmail_EvenIfTheTokenCarriesOne()
+    {
+        var db = NewDb();
+        var svc = new MeService(
+            new StubCurrentUser(true, User("sub-y", email: "claimed@x.com")),
+            new StubAccess(null),
+            NoProfile,
+            db);
+
+        var me = (await svc.GetAsync()).Value;
+
+        me.Email.Should().BeEmpty();
     }
 }

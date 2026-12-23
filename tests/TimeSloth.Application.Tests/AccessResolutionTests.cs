@@ -31,6 +31,23 @@ public class AccessResolutionTests
         public bool IsResolved => tenantId is not null;
     }
 
+    // Stands in for the identity provider's verified profile. By default the tests
+    // treat the user's email as verified, so the claim path reads as it always did;
+    // the tests about verification pass their own.
+    private sealed class StubProfiles(VerifiedProfile? profile) : IVerifiedProfileSource
+    {
+        public int Calls { get; private set; }
+
+        public Task<VerifiedProfile?> GetAsync(CancellationToken ct = default)
+        {
+            Calls++;
+            return Task.FromResult(profile);
+        }
+    }
+
+    private static StubProfiles VerifiedFrom(CurrentUser user) =>
+        new(string.IsNullOrWhiteSpace(user.Email) ? null : new VerifiedProfile(user.Email, user.Name));
+
     private static CurrentUser User(string sub, string email = "", string name = "Tizio") =>
         new(sub, email, name, new Dictionary<string, string>());
 
@@ -43,9 +60,11 @@ public class AccessResolutionTests
         TimeSlothDbContext db,
         CurrentUser user,
         bool authenticated = true,
-        Guid? tenantId = null) =>
+        Guid? tenantId = null,
+        IVerifiedProfileSource? profiles = null) =>
         new(new StubCurrentUser(authenticated, user),
             new StubTenantContext(tenantId ?? TenantId),
+            profiles ?? VerifiedFrom(user),
             db);
 
     private static async Task<TimeSlothDbContext> WithMembershipAsync(
@@ -150,8 +169,64 @@ public class AccessResolutionTests
         var resolver = new AccessResolver(
             new StubCurrentUser(true, User("sub-1")),
             new StubTenantContext(null),
+            VerifiedFrom(User("sub-1")),
             db);
 
         (await resolver.ResolveAsync()).Outcome.Should().Be(AccessOutcome.NotAuthenticated);
+    }
+
+    // Zitadel's access token never carries an email: the address that claims an
+    // invite is the identity provider's verified one, even when the token has none.
+    // This is the first real sign-in, which failed on the first deploy.
+    [Fact]
+    public async Task PendingInvite_IsClaimedByTheVerifiedProfile_WhenTheTokenHasNoEmail()
+    {
+        await using var db = await WithMembershipAsync("anna@x.com", AppRole.Owner);
+
+        var result = await ResolverFor(
+                db,
+                User("zitadel-sub", email: "", name: ""),
+                profiles: new StubProfiles(new VerifiedProfile("anna@x.com", "Anna Blu")))
+            .ResolveAsync();
+
+        result.IsMember.Should().BeTrue();
+        result.Role.Should().Be(AppRole.Owner);
+
+        db.ChangeTracker.Clear();
+        var stored = await db.Memberships.SingleAsync();
+        stored.UserSub.Should().Be("zitadel-sub");
+        stored.DisplayName.Should().Be("Anna Blu");
+    }
+
+    // An email in the token is an assertion, not a proof. Only the verified
+    // profile claims: otherwise whoever registers an invited address first takes
+    // the grant.
+    [Fact]
+    public async Task TokenEmailWithoutAVerifiedProfile_CannotClaimAnInvite()
+    {
+        await using var db = await WithMembershipAsync("anna@x.com", AppRole.Owner);
+
+        var result = await ResolverFor(
+                db,
+                User("sub-new", email: "anna@x.com"),
+                profiles: new StubProfiles(null))
+            .ResolveAsync();
+
+        result.IsMember.Should().BeFalse();
+        (await db.Memberships.SingleAsync()).IsPending.Should().BeTrue();
+    }
+
+    // The profile costs a round trip to the identity provider: a subject that is
+    // already bound never asks for it.
+    [Fact]
+    public async Task ClaimedMembership_DoesNotAskForTheProfile()
+    {
+        await using var db = await WithMembershipAsync("anna@x.com", AppRole.Planner, "sub-1");
+        var profiles = new StubProfiles(new VerifiedProfile("anna@x.com", null));
+
+        var result = await ResolverFor(db, User("sub-1"), profiles: profiles).ResolveAsync();
+
+        result.IsMember.Should().BeTrue();
+        profiles.Calls.Should().Be(0);
     }
 }

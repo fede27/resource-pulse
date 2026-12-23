@@ -252,7 +252,10 @@ Write-Host ''
 if (Test-Path -LiteralPath $patFile) {
     Write-Host "First instance created. Provisioning token: $patFile" -ForegroundColor Green
     Write-Host "  It expires in $PatValidDays days. Move it to Secret Manager and delete the file."
-    Write-Host "Console administrator: $AdminUsername ($AdminEmail)"
+    # The login name carries the organization's generated domain ({org}.{external
+    # domain}): the bare username is refused at the login page as an unknown user.
+    $orgDomain = ($OrgName.ToLowerInvariant() -replace '\s+', '-') + ".$ExternalDomain"
+    Write-Host "Console administrator: $AdminUsername@$orgDomain ($AdminEmail)"
     if ($adminPasswordGenerated) {
         Write-Host "  Initial password (must be changed at first login): $adminPassword" -ForegroundColor Yellow
     }
