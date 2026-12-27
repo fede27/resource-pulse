@@ -8,7 +8,7 @@ namespace TimeSloth.Hosting.Auth;
 /// </summary>
 /// <remarks>
 /// Two 403s that look identical on the wire are a support ticket: "your
-/// organization is not mapped to a tenant" and "you do not have the role for this"
+/// tenant is not active" and "you do not have the role for this"
 /// need different words, a different audience and a different fix. The client
 /// branches on <c>type</c> — never on the human-readable title, which is display
 /// copy and free to change.

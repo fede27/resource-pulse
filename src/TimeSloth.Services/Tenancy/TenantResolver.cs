@@ -1,95 +1,53 @@
-using System.Security.Claims;
-using Microsoft.EntityFrameworkCore;
+using TimeSloth.Common.Auth;
 using TimeSloth.Common.Tenancy;
 using TimeSloth.Domain.Tenancy;
-using TimeSloth.Persistence.ControlPlane;
+using TimeSloth.Persistence.Tenancy;
+using TimeSloth.Services.Access;
 
 namespace TimeSloth.Services.Tenancy;
 
 /// <summary>
-/// Resolves org -> TenantId against the control-plane registry (ADR-0029).
-/// <para>
-/// Every failure mode is a <b>fail-close</b>: an absent claim, an unknown
-/// organization or a non-active tenant all yield a non-resolved outcome, which
-/// the middleware turns into 403. There is deliberately no fallback to a default
-/// tenant, no "first tenant wins", and no auto-provisioning — an unmapped
-/// organization is an operator decision, not something the request path invents.
-/// </para>
+/// Person -> tenant, through our own membership store (ADR-0040).
 /// </summary>
-public sealed class TenantResolver(ControlPlaneDbContext controlPlane) : ITenantResolver
+/// <remarks>
+/// <para>
+/// The identity provider says who the caller is and nothing about where they belong:
+/// its organizations mean nothing here. A bound subject is looked up first; only for
+/// one that matches nothing is the <b>verified</b> address asked for, to find the
+/// invite it is about to claim. Claiming is <see cref="AccessResolver"/>'s job, inside
+/// the tenant found here.
+/// </para>
+/// <para>
+/// Fail-close throughout: no default tenant, no "the only tenant wins", no
+/// provisioning at first sign-in.
+/// </para>
+/// </remarks>
+public sealed class TenantResolver(
+    ICurrentUserAccessor currentUser,
+    IVerifiedProfileSource profiles,
+    IMembershipLocator memberships) : ITenantResolver
 {
-    /// <summary>
-    /// The claim Zitadel actually emits for <i>the organization this user belongs
-    /// to</i>, and therefore the one that resolves a real token.
-    /// </summary>
-    /// <remarks>
-    /// It appears only when the client requests the reserved scope
-    /// <c>urn:zitadel:iam:user:resourceowner</c> — see the SPA's
-    /// <c>auth/config.ts</c>. Without that scope Zitadel emits no organization
-    /// claim at all, resolution fails, and <b>every</b> authenticated request is
-    /// rejected with 403, <c>GET /api/me</c> included: that endpoint is exempt
-    /// from the membership requirement (ADR-0030), never from tenant resolution,
-    /// which runs before it and rejects unconditionally.
-    /// </remarks>
-    public const string ZitadelResourceOwnerIdClaim = "urn:zitadel:iam:user:resourceowner:id";
-
-    /// <summary>
-    /// Zitadel's <i>enforced-organization</i> claim, echoed when a client pins a
-    /// specific org with <c>urn:zitadel:iam:org:id:{id}</c>. We do not pin one, so
-    /// a real token never carries it — but FakeAuth issues it, and it stays the
-    /// canonical name a hand-built principal uses.
-    /// </summary>
-    public const string ZitadelOrgIdClaim = "urn:zitadel:iam:org:id";
-    public const string GenericOrgIdClaim = "org_id";
-
-    /// <summary>
-    /// Tried in order. The rule itself is unchanged — an organization claim is
-    /// looked up in the registry, and anything missing or unmapped fails close;
-    /// this list only says which claim names carry that organization.
-    /// </summary>
-    private static readonly string[] OrganizationClaimTypes =
-        [ZitadelResourceOwnerIdClaim, ZitadelOrgIdClaim, GenericOrgIdClaim];
-
-    public Task<TenantResolution> ResolveAsync(ClaimsPrincipal principal, CancellationToken ct = default)
+    public async Task<TenantResolution> ResolveAsync(CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(principal);
-        return ResolveByOrganizationAsync(ReadOrganizationClaim(principal), ct);
-    }
+        if (!currentUser.IsAuthenticated || string.IsNullOrWhiteSpace(currentUser.User.Sub))
+            return TenantResolution.NoMembership;
 
-    public async Task<TenantResolution> ResolveByOrganizationAsync(
-        string? organizationId,
-        CancellationToken ct = default)
-    {
-        var org = organizationId?.Trim();
-        if (string.IsNullOrEmpty(org))
-            return TenantResolution.MissingOrganizationClaim();
+        var sub = currentUser.User.Sub;
+        var location = await memberships.FindBySubjectAsync(sub, ct);
 
-        // The registry is intentionally NOT tenant-filtered: it is what
-        // establishes the tenant in the first place.
-        var match = await controlPlane.Tenants
-            .AsNoTracking()
-            .Where(t => t.IdentityOrganizationId == org)
-            .Select(t => new { t.Id, t.Status })
-            .FirstOrDefaultAsync(ct);
-
-        if (match is null)
-            return TenantResolution.OrganizationNotMapped(org);
-
-        if (match.Status != TenantStatus.Active)
-            return TenantResolution.TenantNotActive(org);
-
-        return TenantResolution.Resolved(match.Id, org);
-    }
-
-    private static string? ReadOrganizationClaim(ClaimsPrincipal principal)
-    {
-        foreach (var claimType in OrganizationClaimTypes)
+        if (location is null && await profiles.GetAsync(ct) is { Email: { Length: > 0 } email })
         {
-            var value = principal.FindFirst(claimType)?.Value;
-            if (!string.IsNullOrWhiteSpace(value))
-                return value;
+            location = await memberships.FindPendingInviteAsync(email, ct)
+                       // A concurrent request of the same first sign-in may have claimed
+                       // the invite between the two lookups: it is bound to us now.
+                       ?? await memberships.FindBySubjectAsync(sub, ct);
         }
 
-        return null;
+        return location switch
+        {
+            null => TenantResolution.NoMembership,
+            { Status: not TenantStatus.Active } => TenantResolution.TenantNotActive,
+            _ => TenantResolution.Resolved(location.TenantId)
+        };
     }
 }

@@ -17,7 +17,7 @@ export function useApiError(): ApiErrorReporter {
 
       // An insufficient role is an expected outcome, not a server complaint, so
       // it gets our own localized sentence rather than the API's English detail.
-      // The other 403 — an unmapped organization — deliberately keeps the
+      // The other 403 — an inactive tenant — deliberately keeps the
       // server's wording: it is an operator problem and the detail is the clue.
       if (pd.type === AuthProblemType.insufficientRole) {
         message.warning(t('access.insufficientRole'));

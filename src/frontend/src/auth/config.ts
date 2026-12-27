@@ -22,20 +22,6 @@ export const isOidcConfigured = Boolean(authority && clientId);
  */
 const projectScope = import.meta.env.VITE_OIDC_PROJECT_SCOPE;
 
-/**
- * Asks Zitadel to put the user's organization into the token.
- *
- * Without it the access token carries NO organization claim, tenant resolution
- * fails, and every authenticated request is refused with 403 — including
- * `GET /api/me`, which is exempt from the membership requirement but not from
- * tenant resolution (ADR-0029/0030). The failure looks like "you have no access"
- * and is really "we could not tell which tenant you belong to".
- *
- * `urn:zitadel:iam:org:id:{id}` would be the other reserved scope, but that one
- * *pins* a specific organization rather than reporting the user's own.
- */
-const RESOURCE_OWNER_SCOPE = 'urn:zitadel:iam:user:resourceowner';
-
 export const oidcConfig: UserManagerSettings = {
   authority: authority ?? '',
   client_id: clientId ?? '',
@@ -48,9 +34,7 @@ export const oidcConfig: UserManagerSettings = {
   // Authorization Code + PKCE. `response_type: code` with a public client is
   // what makes PKCE the protection; there is no implicit flow anywhere here.
   response_type: 'code',
-  scope: ['openid', 'profile', 'email', 'offline_access', RESOURCE_OWNER_SCOPE, projectScope]
-    .filter(Boolean)
-    .join(' '),
+  scope: ['openid', 'profile', 'email', 'offline_access', projectScope].filter(Boolean).join(' '),
 
   // Renew ahead of expiry in a hidden iframe so an active user is never bounced
   // to the login page mid-session.

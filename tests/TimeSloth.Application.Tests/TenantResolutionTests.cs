@@ -1,202 +1,194 @@
-using System.Security.Claims;
-using Microsoft.EntityFrameworkCore;
+using TimeSloth.Common.Auth;
+using TimeSloth.Common.Domain;
 using TimeSloth.Common.Tenancy;
 using TimeSloth.Domain.Tenancy;
-using TimeSloth.Persistence.ControlPlane;
+using TimeSloth.Persistence.Tenancy;
+using TimeSloth.Services.Access;
 using TimeSloth.Services.Tenancy;
 
 namespace TimeSloth.Application.Tests;
 
-// org -> TenantId resolution against the control-plane registry (ADR-0029).
+// Person -> tenant, through their own membership (ADR-0040).
 //
-// The point of these tests is the FAIL-CLOSE branches. A resolver that silently
-// falls back to "the first tenant", "a default tenant" or "no filter" turns a
-// mapping gap into a cross-tenant data leak, so each way of failing is asserted
-// to produce a non-resolved outcome with an empty tenant id.
+// The point of these tests is the FAIL-CLOSE branches: a resolver that falls back to
+// "the first tenant" or "a default tenant" turns a missing grant into a cross-tenant
+// data leak, so each way of not belonging is asserted to yield no tenant at all.
+//
+// MembershipLocator itself is NOT covered here: it is raw SQL under a row-level
+// security policy, which EF InMemory has neither of. `TimeSloth.Ops smoke` runs it
+// against a real database, in the rehearsal and at every deploy.
 public class TenantResolutionTests
 {
-    private const string OrgId = "298392038479283";
+    private const string Sub = "sub-1";
+    private const string Email = "anna@x.com";
+    private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly MembershipLocation Active = new(TenantId, TenantStatus.Active);
 
-    private static ControlPlaneDbContext NewControlPlane() =>
-        new(new DbContextOptionsBuilder<ControlPlaneDbContext>()
-            .UseInMemoryDatabase($"control-plane-{Guid.NewGuid()}")
-            .Options);
-
-    private static ClaimsPrincipal PrincipalWith(params (string Type, string Value)[] claims) =>
-        new(new ClaimsIdentity(claims.Select(c => new Claim(c.Type, c.Value)), "TestScheme"));
-
-    private static async Task<ControlPlaneDbContext> WithTenantAsync(
-        string organizationId,
-        TenantStatus status = TenantStatus.Active)
+    private sealed class StubCurrentUser(string? sub) : ICurrentUserAccessor
     {
-        var db = NewControlPlane();
-        var tenant = Tenant.Create(organizationId, "Acme");
+        public bool IsAuthenticated => sub is not null;
+        // The token's email is deliberately somebody else's: it must never be used.
+        public CurrentUser User { get; } = new(sub ?? "", "token@x.com", "", new Dictionary<string, string>());
+        public string? AuthenticationScheme => "TestScheme";
+    }
 
-        switch (status)
+    private sealed class StubProfiles(string? verifiedEmail) : IVerifiedProfileSource
+    {
+        public int Calls { get; private set; }
+
+        public Task<VerifiedProfile?> GetAsync(CancellationToken ct = default)
         {
-            case TenantStatus.Suspended: tenant.Suspend(); break;
-            case TenantStatus.Archived: tenant.Archive(); break;
+            Calls++;
+            return Task.FromResult(verifiedEmail is null ? null : new VerifiedProfile(verifiedEmail, null));
+        }
+    }
+
+    private sealed class StubLocator : IMembershipLocator
+    {
+        public Dictionary<string, MembershipLocation> BySubject { get; } = [];
+        public Dictionary<string, MembershipLocation> Pending { get; } = [];
+        public List<string> Lookups { get; } = [];
+        public Action? BeforePendingLookup { get; init; }
+
+        public Task<MembershipLocation?> FindBySubjectAsync(string userSub, CancellationToken ct = default)
+        {
+            Lookups.Add(userSub);
+            return Task.FromResult(BySubject.GetValueOrDefault(userSub));
         }
 
-        db.Tenants.Add(tenant);
-        await db.SaveChangesAsync();
-        db.ChangeTracker.Clear();
-        return db;
+        public Task<MembershipLocation?> FindPendingInviteAsync(string verifiedEmail, CancellationToken ct = default)
+        {
+            Lookups.Add(verifiedEmail);
+            BeforePendingLookup?.Invoke();
+            return Task.FromResult(Pending.GetValueOrDefault(verifiedEmail));
+        }
     }
 
-    [Fact]
-    public async Task MappedActiveOrganization_ResolvesToOurTenantId()
-    {
-        await using var db = await WithTenantAsync(OrgId);
-        var expected = await db.Tenants.Select(t => t.Id).SingleAsync();
+    private static Task<TenantResolution> ResolveAsync(
+        StubLocator locator, string? sub = Sub, IVerifiedProfileSource? profiles = null) =>
+        new TenantResolver(new StubCurrentUser(sub), profiles ?? new StubProfiles(Email), locator).ResolveAsync();
 
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync(OrgId);
+    [Fact]
+    public async Task ABoundMembership_LeadsToItsTenant_WithoutAskingForTheProfile()
+    {
+        var locator = new StubLocator { BySubject = { [Sub] = Active } };
+        var profiles = new StubProfiles(Email);
+
+        var result = await ResolveAsync(locator, profiles: profiles);
 
         result.IsResolved.Should().BeTrue();
-        result.Outcome.Should().Be(TenantResolutionOutcome.Resolved);
-        // The organization id is the lookup KEY, never the tenant id itself.
-        result.TenantId.Should().Be(expected);
-        result.TenantId.ToString().Should().NotBe(OrgId);
+        result.TenantId.Should().Be(TenantId);
+        // A round trip to the identity provider, on every request, for nothing.
+        profiles.Calls.Should().Be(0);
     }
 
     [Fact]
-    public async Task ZitadelOrganizationClaim_IsReadFromThePrincipal()
+    public async Task APendingInvite_LeadsToTheTenantThatSentIt()
     {
-        await using var db = await WithTenantAsync(OrgId);
-        var expected = await db.Tenants.Select(t => t.Id).SingleAsync();
+        var result = await ResolveAsync(new StubLocator { Pending = { [Email] = Active } });
 
-        var result = await new TenantResolver(db).ResolveAsync(
-            PrincipalWith((TenantResolver.ZitadelOrgIdClaim, OrgId)));
-
-        result.TenantId.Should().Be(expected);
+        result.TenantId.Should().Be(TenantId);
     }
 
-    // THE claim a real Zitadel access token carries. The regression it guards is
-    // not hypothetical: the resolver originally knew only about
-    // `urn:zitadel:iam:org:id` — which Zitadel emits solely when a client PINS an
-    // organization — so no genuine token ever resolved, and every authenticated
-    // request was refused with 403, `GET /api/me` included. FakeAuth hid it by
-    // issuing the pinned-org claim itself.
+    // The first page load fires several requests at once: one claims the invite while
+    // another is between its two lookups. Neither may be told "you have no access".
     [Fact]
-    public async Task ZitadelResourceOwnerClaim_IsReadFromThePrincipal()
+    public async Task AnInviteClaimedMeanwhile_StillLeadsToTheTenant()
     {
-        await using var db = await WithTenantAsync(OrgId);
-        var expected = await db.Tenants.Select(t => t.Id).SingleAsync();
+        StubLocator locator = null!;
+        locator = new StubLocator { BeforePendingLookup = () => locator.BySubject[Sub] = Active };
 
-        var result = await new TenantResolver(db).ResolveAsync(
-            PrincipalWith((TenantResolver.ZitadelResourceOwnerIdClaim, OrgId)));
-
-        result.IsResolved.Should().BeTrue();
-        result.TenantId.Should().Be(expected);
-    }
-
-    [Fact]
-    public async Task GenericOrganizationClaim_IsAlsoAccepted()
-    {
-        await using var db = await WithTenantAsync(OrgId);
-        var expected = await db.Tenants.Select(t => t.Id).SingleAsync();
-
-        var result = await new TenantResolver(db).ResolveAsync(
-            PrincipalWith((TenantResolver.GenericOrgIdClaim, OrgId)));
-
-        result.TenantId.Should().Be(expected);
+        (await ResolveAsync(locator)).TenantId.Should().Be(TenantId);
     }
 
     // ── Fail-close branches ──────────────────────────────────────────────────
 
     [Fact]
-    public async Task UnmappedOrganization_FailsClosed()
+    public async Task AStranger_GetsNoTenant()
     {
-        await using var db = await WithTenantAsync(OrgId);
+        // With exactly one tenant around it is tempting — and catastrophic — to treat
+        // it as the default.
+        var locator = new StubLocator
+        {
+            BySubject = { ["somebody-else"] = Active },
+            Pending = { ["somebody@x.com"] = Active }
+        };
 
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync("999-unknown-org");
+        var result = await ResolveAsync(locator);
 
-        result.IsResolved.Should().BeFalse();
-        result.Outcome.Should().Be(TenantResolutionOutcome.OrganizationNotMapped);
+        result.Outcome.Should().Be(TenantResolutionOutcome.NoMembership);
         result.TenantId.Should().Be(Guid.Empty);
     }
 
+    // The address in the token is an assertion; only a verified one finds an invite.
     [Fact]
-    public async Task UnmappedOrganization_DoesNotFallBackToTheOnlyTenant()
+    public async Task AnUnverifiedAddress_FindsNoInvite()
     {
-        // The regression this guards: with exactly one tenant in the registry it
-        // is tempting — and catastrophic — to treat it as the default.
-        await using var db = await WithTenantAsync(OrgId);
-        (await db.Tenants.CountAsync()).Should().Be(1);
+        var locator = new StubLocator { Pending = { ["token@x.com"] = Active, [Email] = Active } };
 
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync("some-other-org");
+        var result = await ResolveAsync(locator, profiles: new StubProfiles(null));
 
-        result.TenantId.Should().Be(Guid.Empty);
+        result.Outcome.Should().Be(TenantResolutionOutcome.NoMembership);
+        locator.Lookups.Should().Equal(Sub);
     }
 
     [Theory]
     [InlineData(TenantStatus.Suspended)]
     [InlineData(TenantStatus.Archived)]
-    public async Task NonActiveTenant_FailsClosed(TenantStatus status)
+    public async Task AnInactiveTenant_IsNotResolved(TenantStatus status)
     {
-        await using var db = await WithTenantAsync(OrgId, status);
+        var location = new MembershipLocation(TenantId, status);
 
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync(OrgId);
+        foreach (var locator in new[]
+                 {
+                     new StubLocator { BySubject = { [Sub] = location } },
+                     new StubLocator { Pending = { [Email] = location } }
+                 })
+        {
+            var result = await ResolveAsync(locator);
 
-        result.IsResolved.Should().BeFalse();
-        result.Outcome.Should().Be(TenantResolutionOutcome.TenantNotActive);
-        result.TenantId.Should().Be(Guid.Empty);
-    }
-
-    [Fact]
-    public async Task PrincipalWithoutOrganizationClaim_FailsClosed()
-    {
-        await using var db = await WithTenantAsync(OrgId);
-
-        var result = await new TenantResolver(db).ResolveAsync(
-            PrincipalWith((ClaimTypes.NameIdentifier, "user-1")));
-
-        result.IsResolved.Should().BeFalse();
-        result.Outcome.Should().Be(TenantResolutionOutcome.MissingOrganizationClaim);
-        result.TenantId.Should().Be(Guid.Empty);
+            result.Outcome.Should().Be(TenantResolutionOutcome.TenantNotActive);
+            result.TenantId.Should().Be(Guid.Empty);
+        }
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task BlankOrganizationId_FailsClosed(string? organizationId)
+    public async Task NoSubject_AsksNothingAndGetsNoTenant(string? sub)
     {
-        await using var db = await WithTenantAsync(OrgId);
+        var locator = new StubLocator { Pending = { [Email] = Active } };
 
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync(organizationId);
+        var result = await ResolveAsync(locator, sub);
 
-        result.Outcome.Should().Be(TenantResolutionOutcome.MissingOrganizationClaim);
-        result.TenantId.Should().Be(Guid.Empty);
+        result.Outcome.Should().Be(TenantResolutionOutcome.NoMembership);
+        locator.Lookups.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task OrganizationClaim_IsTrimmed()
+    // ── The tenant code ──────────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData("acme")]
+    [InlineData("acme-2")]
+    [InlineData("3m")]
+    public void AShortLowerCaseCode_IsAccepted(string code) =>
+        Tenant.Create(code, "Acme").Code.Should().Be(code);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("a")]
+    [InlineData("Acme")]
+    [InlineData("acme corp")]
+    [InlineData("-acme")]
+    [InlineData("acme-")]
+    [InlineData("acme\n")]
+    [InlineData("a2345678901234567890123456789012345678901")]
+    public void AnyOtherCode_IsRefused(string? code)
     {
-        await using var db = await WithTenantAsync(OrgId);
-        var expected = await db.Tenants.Select(t => t.Id).SingleAsync();
-
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync($"  {OrgId}  ");
-
-        result.TenantId.Should().Be(expected);
-    }
-
-    [Fact]
-    public async Task ReLinkingAnOrganization_KeepsTheTenantIdStable()
-    {
-        // Why the indirection exists at all: re-federating a customer must not
-        // rewrite a single row of planning data.
-        await using var db = await WithTenantAsync(OrgId);
-        var tenant = await db.Tenants.SingleAsync();
-        var originalId = tenant.Id;
-
-        tenant.RelinkIdentityOrganization("new-org-id");
-        await db.SaveChangesAsync();
-
-        var result = await new TenantResolver(db).ResolveByOrganizationAsync("new-org-id");
-
-        result.TenantId.Should().Be(originalId);
-        (await new TenantResolver(db).ResolveByOrganizationAsync(OrgId)).IsResolved.Should().BeFalse();
+        var act = () => Tenant.Create(code!, "Acme");
+        act.Should().Throw<DomainException>();
     }
 
     // ── TenantScope: the only sanctioned non-request tenant source ────────────

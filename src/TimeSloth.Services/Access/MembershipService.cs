@@ -91,8 +91,12 @@ public sealed class MembershipService(
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
-            return ServiceResult<MembershipReadDto>.Conflict(
-                $"'{membership.Email}' already has a membership in this tenant.");
+            // Addresses are unique across tenants (ADR-0040), so the row in the way may
+            // be one this owner must not learn about: say so only when they can see it.
+            var here = await db.Memberships.AsNoTracking().AnyAsync(m => m.Email == membership.Email, ct);
+            return ServiceResult<MembershipReadDto>.Conflict(here
+                ? $"'{membership.Email}' already has a membership in this tenant."
+                : $"'{membership.Email}' cannot be invited.");
         }
 
         return ServiceResult<MembershipReadDto>.Success(ToDto(membership, currentUser.User.Sub));

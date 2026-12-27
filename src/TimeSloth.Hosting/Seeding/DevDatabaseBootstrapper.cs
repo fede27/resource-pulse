@@ -8,16 +8,16 @@ namespace TimeSloth.Hosting.Seeding;
 /// <remarks>
 /// The owner-connection work itself lives in <see cref="OwnerDatabase"/>, shared with
 /// <c>TimeSloth.Ops</c>, so the dev loop migrates through the same code a deploy
-/// does. What stays here is what only Development has: the fake organization.
+/// does. What stays here is what only Development has: its own tenant.
 /// </remarks>
 public static class DevDatabaseBootstrapper
 {
     /// <summary>
-    /// The organization id FakeAuth issues. It is a real row in the real
-    /// registry — the fake path resolves its tenant through the same lookup the
-    /// Zitadel path uses, so the fail-close logic is never bypassed in dev.
+    /// The development tenant. A real row in the real registry, reached through real
+    /// memberships by both FakeAuth and Zitadel users, so the fail-close logic is never
+    /// bypassed in dev.
     /// </summary>
-    public const string FakeOrganizationId = "dev-fake-org";
+    private const string DevTenantCode = "development";
 
     public static async Task MigrateAsync(string? ownerConnectionString, ILogger logger)
     {
@@ -33,15 +33,14 @@ public static class DevDatabaseBootstrapper
     }
 
     /// <summary>
-    /// Ensures the development tenant exists and returns its id. Idempotent: the
-    /// organization id is the natural key, so a re-run reuses the same tenant.
+    /// Ensures the development tenant exists and returns its id. Idempotent by code.
     /// </summary>
     public static async Task<Guid> EnsureDevTenantAsync(string? ownerConnectionString, ILogger logger)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerConnectionString);
 
         var (tenantId, created) = await OwnerDatabase.EnsureTenantAsync(
-            ownerConnectionString, FakeOrganizationId, "Development");
+            ownerConnectionString, DevTenantCode, "Development");
 
         if (created) logger.LogInformation("Registered development tenant {TenantId}.", tenantId);
         return tenantId;

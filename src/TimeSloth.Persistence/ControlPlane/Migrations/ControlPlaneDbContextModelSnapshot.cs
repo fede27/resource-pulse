@@ -31,14 +31,14 @@ namespace TimeSloth.Persistence.ControlPlane.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("citext")
+                        .HasColumnName("code");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
-
-                    b.Property<string>("IdentityOrganizationId")
-                        .IsRequired()
-                        .HasColumnType("citext")
-                        .HasColumnName("identity_organization_id");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -59,9 +59,9 @@ namespace TimeSloth.Persistence.ControlPlane.Migrations
                     b.HasKey("Id")
                         .HasName("pk_tenants");
 
-                    b.HasIndex("IdentityOrganizationId")
+                    b.HasIndex("Code")
                         .IsUnique()
-                        .HasDatabaseName("ux_tenants_identity_organization_id");
+                        .HasDatabaseName("ux_tenants_code");
 
                     b.ToTable("tenants", "control_plane");
                 });

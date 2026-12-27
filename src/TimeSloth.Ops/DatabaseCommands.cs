@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TimeSloth.Persistence;
+using TimeSloth.Persistence.Tenancy;
 
 namespace TimeSloth.Ops;
 
@@ -224,7 +225,8 @@ public static class DatabaseCommands
                    has_table_privilege(@app::name, c.oid, 'UPDATE'),
                    has_table_privilege(@app::name, c.oid, 'DELETE'),
                    has_table_privilege(@app::name, c.oid, 'TRUNCATE'),
-                   has_table_privilege(@app::name, c.oid, 'TRIGGER')
+                   has_table_privilege(@app::name, c.oid, 'TRIGGER'),
+                   (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid)
               FROM pg_class c
               JOIN pg_namespace n ON n.oid = c.relnamespace
              WHERE n.nspname = 'public'
@@ -248,6 +250,11 @@ public static class DatabaseCommands
             if (!(bool)row[5]! || !(bool)row[6]! || !(bool)row[7]! || !(bool)row[8]!) problems.Add("application role lacks DML");
             if ((bool)row[9]!) problems.Add("application role can TRUNCATE, which RLS does not filter");
 
+            // Permissive policies are OR-ed: one more can only show more rows. The
+            // self-lookup on memberships is the single sanctioned one (ADR-0040).
+            var allowed = name == "memberships" ? 2 : 1;
+            if ((long)row[11]! != allowed) problems.Add($"{row[11]} policies instead of {allowed}");
+
             if (problems.Count > 0) report.Fail($"{name}: {string.Join("; ", problems)}");
             else clean++;
 
@@ -255,6 +262,19 @@ public static class DatabaseCommands
         }
         if (tables.Count > 0 && clean == tables.Count)
             report.Ok($"{tables.Count} tenant tables: ENABLE + FORCE, USING + WITH CHECK, DML only for {connections.AppRole}");
+
+        report.Check(await Sql.ScalarAsync<bool>(owner, """
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM pg_policy p
+                     WHERE p.polrelid = to_regclass('public.memberships')
+                       AND p.polname = 'memberships_self_lookup'
+                       AND p.polcmd = 'r'
+                       AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_sub%'
+                       AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_email%')
+                """),
+            "memberships: the self-lookup policy is there, for SELECT only",
+            "memberships: the self-lookup policy is missing or not SELECT-only: nobody could be led to their tenant, or a lookup could write.");
 
         var outside = await Sql.RowsAsync(owner, """
             SELECT c.relname
@@ -301,7 +321,7 @@ public static class DatabaseCommands
                 """, app);
             report.Check(!writes,
                 "Application role cannot write the tenant registry",
-                "Application role can WRITE control_plane.tenants: a request could re-point an organization to another tenant.");
+                "Application role can WRITE control_plane.tenants: a request could reactivate or alter a tenant.");
         }
 
         Report.Section("DDL");
@@ -355,6 +375,8 @@ public static class DatabaseCommands
             $"Tenant {tenantId}: {memberships} membership(s)",
             $"Tenant {tenantId} has no membership: nobody can sign in to it (fail-close).");
 
+        await CheckLookupAsync(connections, app, tenantId, report);
+
         var counts = (await Sql.RowsAsync(app, """
             SELECT (SELECT count(*) FROM resources),
                    (SELECT count(*) FROM project_nodes WHERE parent_id IS NULL),
@@ -366,6 +388,36 @@ public static class DatabaseCommands
         else report.Info(line);
 
         return report.ExitCode;
+    }
+
+    /// <summary>
+    /// The step before any tenant is known (ADR-0040), through the very code the API
+    /// runs: a person of this tenant is led to it, a stranger to none.
+    /// </summary>
+    private static async Task CheckLookupAsync(OpsConnections connections, NpgsqlConnection app, Guid tenantId, Report report)
+    {
+        await using var control = OwnerDatabase.CreateControlPlaneContext(connections.Application);
+        var locator = new MembershipLocator(control);
+
+        var people = await Sql.RowsAsync(app, "SELECT email::text, user_sub FROM memberships ORDER BY user_sub NULLS LAST");
+        var led = 0;
+        foreach (var person in people)
+        {
+            var found = person[1] is string sub
+                ? await locator.FindBySubjectAsync(sub)
+                : await locator.FindPendingInviteAsync((string)person[0]!);
+            if (found?.TenantId == tenantId) led++;
+        }
+        report.Check(led == people.Count,
+            $"Every membership leads its holder to the tenant ({led})",
+            $"Only {led} of {people.Count} memberships lead their holder to the tenant: the others could not sign in.");
+
+        var stranger = Guid.NewGuid().ToString("N");
+        report.Check(
+            await locator.FindBySubjectAsync(stranger) is null
+            && await locator.FindPendingInviteAsync($"{stranger}@example.invalid") is null,
+            "A stranger is led to no tenant",
+            "A stranger was led to a tenant: the self-lookup shows somebody else's membership.");
     }
 
     private static Task SetTenantAsync(NpgsqlConnection connection, Guid tenantId) =>

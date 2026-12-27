@@ -39,9 +39,9 @@ instance.interceptors.response.use(
     // 401 means the token is missing, expired or rejected: try one silent renew,
     // replay the request, and fall back to the login redirect if that fails.
     //
-    // 403 is deliberately NOT retried. The API returns it when the caller's
-    // organization maps to no active tenant (ADR-0029) — a fresh token would
-    // carry exactly the same organization, so retrying only hides the problem.
+    // 403 is deliberately NOT retried. The API returns it for who the caller is
+    // (no membership, too low a role, an inactive tenant) — a fresh token would
+    // name exactly the same person, so retrying only hides the problem.
     if (error.response?.status !== 401 || !original || original._authRetried) {
       return Promise.reject(error);
     }

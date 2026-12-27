@@ -30,9 +30,9 @@ public static class DevBootstrapSetup
         await DevDatabaseBootstrapper.MigrateAsync(connections.Owner, app.Logger);
 
         // Everything below is tenant data, so it needs a tenant. Development gets a
-        // deterministic one, registered in the control plane against the fake
-        // organization FakeAuth issues — so even the fake path resolves its tenant
-        // through the real registry rather than bypassing it.
+        // deterministic one, and the memberships seeded below are what lead both the
+        // FakeAuth user and the Zitadel admin to it — the same lookup a deployed
+        // tenant uses, never a bypass.
         var devTenantId = await DevDatabaseBootstrapper.EnsureDevTenantAsync(
             connections.Owner, app.Logger);
 

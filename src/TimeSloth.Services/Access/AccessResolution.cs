@@ -11,9 +11,8 @@ public enum AccessOutcome
     NotAuthenticated,
 
     /// <summary>
-    /// Authenticated, tenant resolved, but no membership matches. Fail-close: an
-    /// organization mapping proves which tenant someone belongs to, never that
-    /// anyone granted them access to it.
+    /// Authenticated, tenant resolved, but no membership matches. Fail-close: signing
+    /// in proves who someone is, never that anyone granted them access.
     /// </summary>
     NotAMember
 }

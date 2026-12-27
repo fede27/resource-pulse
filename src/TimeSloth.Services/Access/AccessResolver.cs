@@ -79,7 +79,7 @@ public sealed class AccessResolver(
         catch (DbUpdateException)
         {
             // Two sign-ins racing on the same invite: the loser violates the
-            // per-tenant unique index on user_sub. The grant is the same either
+            // unique index on user_sub. The grant is the same either
             // way, so honour it rather than failing a login on a write we only
             // performed as a side effect of reading.
             db.ChangeTracker.Clear();

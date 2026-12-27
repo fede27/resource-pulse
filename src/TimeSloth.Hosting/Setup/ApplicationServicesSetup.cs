@@ -2,6 +2,7 @@ using FluentValidation;
 using Mapster;
 using MapsterMapper;
 using TimeSloth.Services;
+using TimeSloth.Persistence.Tenancy;
 using TimeSloth.Services.Access;
 using TimeSloth.Services.Allocations;
 using TimeSloth.Services.BusinessCalendars;
@@ -62,6 +63,7 @@ public static class ApplicationServicesSetup
         builder.Services.AddScoped<IPlanConsequenceService, PlanConsequenceService>();
         builder.Services.AddScoped<ILoadQueryService, LiveLoadQueryService>();
         builder.Services.AddScoped<IMeService, MeService>();
+        builder.Services.AddScoped<IMembershipLocator, MembershipLocator>();
         builder.Services.AddScoped<ITenantResolver, TenantResolver>();
 
         // Access control (ADR-0030): membership resolution + administration.

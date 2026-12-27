@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Operations on a deployed database and identity provider: preflight, grants,
-       migrations, verification, tenant registration and relinking, demo data, and
+       migrations, verification, tenant registration, demo data, and
        the Zitadel project/applications/login client. Run from a workstation or a
        pipeline, never as a service. deploy/db/first-deploy.ps1 and
        deploy/zitadel/provision-identity.ps1 drive it. -->

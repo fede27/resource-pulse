@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using TimeSloth.Common.Domain;
 
 namespace TimeSloth.Domain.Tenancy;
@@ -10,26 +11,25 @@ public enum TenantStatus
 }
 
 /// <summary>
-/// A customer organization, as WE know it. This is the control-plane registry
-/// (ADR-0029): the identity provider is authoritative on identity and
-/// organization membership only, never on our tenant identity. The IdP's
-/// organization id is a *lookup key* into this table, not the tenant id itself,
-/// so an organization can be re-pointed or a tenant re-federated without
-/// rewriting every row of planning data.
+/// A customer, as WE know it: a row of the control-plane registry. The identity
+/// provider knows nothing of tenants — which one a person belongs to is said by their
+/// membership (ADR-0040).
 /// </summary>
 /// <remarks>
 /// Deliberately NOT <see cref="IAuditable"/>: tenants are provisioned by machine
-/// (the dev bootstrap, later a provisioning pipeline) outside any authenticated
-/// user context, and <c>AuditInterceptor</c> hard-fails on an empty subject.
-/// Timestamps are kept by the aggregate itself.
+/// (<c>TimeSloth.Ops</c>, the dev startup) outside any authenticated user context, and
+/// <c>AuditInterceptor</c> hard-fails on an empty subject. Timestamps are kept by the
+/// aggregate itself.
 /// </remarks>
-public sealed class Tenant : Entity<Guid>
+public sealed partial class Tenant : Entity<Guid>
 {
+    public const int MaxCodeLength = 40;
+
     /// <summary>
-    /// The identity provider's organization identifier (Zitadel `urn:zitadel:iam:org:id`).
-    /// Unique across tenants: one organization maps to at most one tenant.
+    /// The short unique name an operator types (<c>acme</c>). A label for people: the
+    /// key of every row is the id, and no request ever carries the code.
     /// </summary>
-    public string IdentityOrganizationId { get; private set; } = string.Empty;
+    public string Code { get; private set; } = string.Empty;
 
     public string Name { get; private set; } = string.Empty;
     public TenantStatus Status { get; private set; } = TenantStatus.Active;
@@ -39,11 +39,14 @@ public sealed class Tenant : Entity<Guid>
 
     private Tenant() { }
 
-    public static Tenant Create(string identityOrganizationId, string name)
+    public static Tenant Create(string code, string name)
     {
-        var org = (identityOrganizationId ?? string.Empty).Trim();
-        if (org.Length == 0)
-            throw new DomainException("Tenant identity organization id must not be empty.");
+        // Refused rather than normalized: the code typed is the code that will be
+        // typed again, so it must not come out different from what went in.
+        if (code is null || !CodePattern().IsMatch(code))
+            throw new DomainException(
+                $"'{code}' is not a valid tenant code: 2 to {MaxCodeLength} lower-case letters, digits " +
+                "or hyphens, starting and ending with a letter or a digit.");
 
         var trimmedName = (name ?? string.Empty).Trim();
         if (trimmedName.Length == 0)
@@ -52,7 +55,7 @@ public sealed class Tenant : Entity<Guid>
         return new Tenant
         {
             Id = Guid.NewGuid(),
-            IdentityOrganizationId = org,
+            Code = code,
             Name = trimmedName,
             Status = TenantStatus.Active,
             CreatedAt = DateTime.UtcNow
@@ -68,22 +71,13 @@ public sealed class Tenant : Entity<Guid>
         Touch();
     }
 
-    /// <summary>
-    /// Re-points the tenant at a different identity-provider organization. The
-    /// tenant id — and therefore every planning row — is unaffected.
-    /// </summary>
-    public void RelinkIdentityOrganization(string identityOrganizationId)
-    {
-        var org = (identityOrganizationId ?? string.Empty).Trim();
-        if (org.Length == 0)
-            throw new DomainException("Tenant identity organization id must not be empty.");
-        IdentityOrganizationId = org;
-        Touch();
-    }
-
     public void Activate() { Status = TenantStatus.Active; Touch(); }
     public void Suspend() { Status = TenantStatus.Suspended; Touch(); }
     public void Archive() { Status = TenantStatus.Archived; Touch(); }
 
     private void Touch() => UpdatedAt = DateTime.UtcNow;
+
+    // \z, not $: the latter would accept a trailing newline.
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]\z")]
+    private static partial Regex CodePattern();
 }

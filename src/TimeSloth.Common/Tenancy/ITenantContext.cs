@@ -1,9 +1,9 @@
 namespace TimeSloth.Common.Tenancy;
 
 /// <summary>
-/// The tenant the current operation runs within. Populated exclusively from a
-/// validated token's organization claim, resolved through the control-plane
-/// registry (ADR-0029). Never from a header, route value or subdomain.
+/// The tenant the current operation runs within. In a request it comes exclusively
+/// from the membership of the authenticated caller (ADR-0040). Never from a header,
+/// route value or subdomain.
 /// </summary>
 public interface ITenantContext
 {

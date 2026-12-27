@@ -160,15 +160,12 @@ var zitadel = builder.AddZitadel(
 #pragma warning restore ASPIRECERTIFICATES001
 
 // ── Deterministic, idempotent dev bootstrap ──────────────────────────────────
-// Creates the project + SPA/API applications in Zitadel, registers the default
-// tenant in OUR control plane, and writes the resulting issuer/client/project ids
-// where the API and the SPA read them. Re-running it must never duplicate.
+// Creates the project + SPA/API applications in Zitadel and writes the resulting
+// issuer/client/project ids where the API and the SPA read them. Re-running it must never duplicate.
 var bootstrap = builder.AddProject<Projects.TimeSloth_DevBootstrap>("zitadel-bootstrap")
-    .WithReference(postgres)
     // ZitadelResource carries no connection string; the issuer is passed
     // explicitly below and the wait is what actually matters here.
     .WaitFor(zitadel)
-    .WaitFor(postgres)
     // Deliberately NOT WaitFor(mailpit): the bootstrap never opens an SMTP
     // connection, it only hands the address to Zitadel's admin API. Waiting on it
     // made the entire environment hostage to Mailpit's health probe — when that

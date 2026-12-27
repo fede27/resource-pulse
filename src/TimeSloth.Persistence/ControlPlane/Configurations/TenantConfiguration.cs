@@ -11,12 +11,10 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.ToTable("tenants");
         builder.HasKey(t => t.Id);
 
-        // citext: identity-provider organization ids are opaque strings; matching
-        // them case-insensitively avoids a whole class of "works on my instance"
-        // lookup misses. Matches the codebase convention for natural keys.
-        builder.Property(t => t.IdentityOrganizationId)
-            .HasColumnType("citext")
-            .IsRequired();
+        // citext, like every natural key here: an operator who types "Acme" finds acme.
+        // It also keeps this context declaring the extension. Without a citext column
+        // EF would emit DROP EXTENSION citext, which the domain schema depends on.
+        builder.Property(t => t.Code).HasColumnType("citext").IsRequired();
 
         builder.Property(t => t.Name).HasMaxLength(500).IsRequired();
         builder.Property(t => t.Status)
@@ -26,10 +24,8 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 
         builder.Property(t => t.CreatedAt).IsRequired();
 
-        // One identity-provider organization maps to at most one tenant. This is
-        // the uniqueness the fail-close resolver relies on.
-        builder.HasIndex(t => t.IdentityOrganizationId)
+        builder.HasIndex(t => t.Code)
             .IsUnique()
-            .HasDatabaseName("ux_tenants_identity_organization_id");
+            .HasDatabaseName("ux_tenants_code");
     }
 }

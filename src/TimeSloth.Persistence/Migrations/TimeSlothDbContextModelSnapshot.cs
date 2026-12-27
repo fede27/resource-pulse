@@ -72,14 +72,14 @@ namespace TimeSloth.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_memberships");
 
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_memberships_tenant_id");
-
-                    b.HasIndex("TenantId", "Email")
+                    b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ux_memberships_email");
 
-                    b.HasIndex("TenantId", "UserSub")
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_memberships_tenant_id");
+
+                    b.HasIndex("UserSub")
                         .IsUnique()
                         .HasDatabaseName("ux_memberships_user_sub")
                         .HasFilter("user_sub IS NOT NULL");

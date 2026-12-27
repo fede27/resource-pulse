@@ -12,7 +12,7 @@
       2. grant            DML privileges of the application role (before migrating)
       3. migrate          control plane + domain, as the owner
       4. verify           RLS on every tenant table, the application role's privileges
-      5. register-tenant  the tenant row, mapped to -OrganizationId
+      5. register-tenant  the tenant row, by its code (-TenantCode)
       6. invite-owner     a pending Owner invite for -OwnerEmail
       7. seed-demo        demo dataset, written as the application role under RLS
       8. smoke            the isolation as the application role sees it
@@ -43,17 +43,12 @@
     certificate does not name the endpoint you connect to, VerifyCA still checks it
     was issued for the instance.
 
-.PARAMETER OrganizationId
-    The identity organization the tenant is mapped to. Before Zitadel exists this
-    is a placeholder (the default); once it does, run the script again with the
-    real organization id and -RelinkFrom set to the placeholder (ADR-0029: the
-    organization id is a lookup key, never the tenant id, and no tenant data
-    changes when it moves).
+.PARAMETER TenantCode
+    The short, unique, lower-case name of the tenant ('acme'): letters, digits and
+    hyphens. An existing code is left as it is; a new one creates another tenant.
 
-.PARAMETER RelinkFrom
-    Re-points the tenant currently mapped to this organization id at
-    -OrganizationId, before step 5. Idempotent: once -OrganizationId is mapped it
-    writes nothing. provision-identity.ps1 prints the command line to use.
+.PARAMETER TenantName
+    The tenant's display name, used only when it is created.
 
 .PARAMETER SkipDemoData
     Skips the demo dataset. The Owner invite is written regardless: without it the
@@ -85,8 +80,7 @@ param(
     [ValidateSet('VerifyFull', 'VerifyCA', 'Require', 'Disable')] [string] $SslMode = 'VerifyFull',
     [Parameter(Mandatory = $true)] [string] $OwnerEmail,
     [string] $TenantName = 'TimeSloth',
-    [string] $OrganizationId = 'pending-zitadel-org',
-    [string] $RelinkFrom,
+    [ValidateScript({ $_ -cmatch '^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$' })] [string] $TenantCode = 'timesloth',
     [switch] $SkipDemoData,
     [switch] $PreflightOnly,
     [switch] $Force,
@@ -176,32 +170,25 @@ try {
 
     if (-not $Force) {
         Write-Host ''
-        $answer = Read-Host "Write grants, schema, tenant '$TenantName' and $(if ($SkipDemoData) { 'NO demo data' } else { 'demo data' }) to $($DbHost):$($Port)/$($Database)? Type yes to continue"
+        $answer = Read-Host "Write grants, schema, tenant '$TenantCode' and $(if ($SkipDemoData) { 'NO demo data' } else { 'demo data' }) to $($DbHost):$($Port)/$($Database)? Type yes to continue"
         if ($answer -ne 'yes') { Write-Host 'Stopped. Nothing was written.'; return }
     }
 
     Invoke-Ops '2/8 Grants' @('grant')
     Invoke-Ops '3/8 Migrations' @('migrate')
     Invoke-Ops '4/8 Verification' @('verify')
-    if ($RelinkFrom) {
-        Invoke-Ops '5/8 Tenant relink' @('relink-tenant', '--from-org', $RelinkFrom, '--to-org', $OrganizationId)
-    }
-    Invoke-Ops '5/8 Tenant' @('register-tenant', '--org-id', $OrganizationId, '--name', $TenantName)
-    Invoke-Ops '6/8 Owner invite' @('invite-owner', '--org-id', $OrganizationId, '--email', $OwnerEmail)
+    Invoke-Ops '5/8 Tenant' @('register-tenant', '--tenant', $TenantCode, '--name', $TenantName)
+    Invoke-Ops '6/8 Owner invite' @('invite-owner', '--tenant', $TenantCode, '--email', $OwnerEmail)
 
     if ($SkipDemoData) { Write-Host ''; Write-Host '### 7/8 Demo data: skipped' -ForegroundColor Cyan }
-    else { Invoke-Ops '7/8 Demo data' @('seed-demo', '--org-id', $OrganizationId) }
+    else { Invoke-Ops '7/8 Demo data' @('seed-demo', '--tenant', $TenantCode) }
 
     $expectDemo = if ($SkipDemoData) { 'false' } else { 'true' }
-    Invoke-Ops '8/8 Smoke test' @('smoke', '--org-id', $OrganizationId, '--expect-demo-data', $expectDemo)
+    Invoke-Ops '8/8 Smoke test' @('smoke', '--tenant', $TenantCode, '--expect-demo-data', $expectDemo)
 
     Write-Host ''
-    Write-Host "Done. Tenant '$TenantName' is mapped to organization '$OrganizationId'." -ForegroundColor Green
-    Write-Host "$OwnerEmail holds a pending Owner invite, claimed at their first sign-in."
-    if ($OrganizationId -eq 'pending-zitadel-org') {
-        Write-Host 'Once the Zitadel organization exists, run this script again with'
-        Write-Host "  -OrganizationId <zitadel org id> -RelinkFrom $OrganizationId"
-    }
+    Write-Host "Done. Tenant '$TenantCode' is ready." -ForegroundColor Green
+    Write-Host "$OwnerEmail is its Owner: a pending invite is claimed at their first sign-in."
 }
 finally {
     foreach ($key in $settings.Keys) { [Environment]::SetEnvironmentVariable($key, $null, 'Process') }

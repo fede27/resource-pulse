@@ -24,10 +24,7 @@ public sealed class FakeAuthenticationHandler(
         {
             new(ClaimTypes.NameIdentifier, opts.Sub),
             new(ClaimTypes.Email, opts.Email),
-            new(ClaimTypes.Name, opts.Name),
-            // Same claim type Zitadel projects, so tenant resolution is identical
-            // on both paths.
-            new(TimeSloth.Services.Tenancy.TenantResolver.ZitadelOrgIdClaim, opts.OrganizationId)
+            new(ClaimTypes.Name, opts.Name)
         };
 
         foreach (var (type, value) in opts.Claims)

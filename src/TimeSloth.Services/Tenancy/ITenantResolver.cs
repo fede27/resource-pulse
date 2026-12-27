@@ -1,20 +1,16 @@
-using System.Security.Claims;
 using TimeSloth.Common.Tenancy;
 
 namespace TimeSloth.Services.Tenancy;
 
 /// <summary>
-/// Maps a validated principal's identity-provider organization onto one of our
-/// tenants, via the control-plane registry (ADR-0029).
+/// Finds the tenant of the authenticated caller: the one their membership is in
+/// (ADR-0040).
 /// </summary>
 public interface ITenantResolver
 {
     /// <summary>
-    /// Resolves the tenant for an already-validated principal. Never trusts
-    /// anything but the token: no headers, no route values, no subdomains.
+    /// Resolves the tenant from the validated identity alone: no header, route value,
+    /// subdomain or token claim beyond the subject has a say.
     /// </summary>
-    Task<TenantResolution> ResolveAsync(ClaimsPrincipal principal, CancellationToken ct = default);
-
-    /// <summary>Resolves by organization id directly. Same fail-close semantics.</summary>
-    Task<TenantResolution> ResolveByOrganizationAsync(string? organizationId, CancellationToken ct = default);
+    Task<TenantResolution> ResolveAsync(CancellationToken ct = default);
 }

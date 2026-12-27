@@ -55,9 +55,9 @@ public sealed class TenantStampInterceptor(ITenantContext tenantContext) : SaveC
                     break;
 
                 case EntityState.Modified:
-                    // A row never migrates between tenants. Re-pointing an
-                    // organization is a control-plane operation on the registry,
-                    // not a rewrite of planning data.
+                    // A row never migrates between tenants, not even the membership
+                    // of a person who changes tenant: that is a delete and an insert
+                    // (ADR-0040).
                     property.IsModified = false;
                     break;
             }

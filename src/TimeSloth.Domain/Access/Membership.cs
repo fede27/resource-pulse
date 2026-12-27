@@ -36,8 +36,8 @@ namespace TimeSloth.Domain.Access;
 public sealed class Membership : Entity<Guid>
 {
     /// <summary>
-    /// The address the membership was granted to. Unique per tenant, and the key
-    /// a not-yet-signed-in member is matched on. Case-insensitive at the database
+    /// The address the membership was granted to. Unique across all tenants — one
+    /// person, one tenant (ADR-0040) — and the key a not-yet-signed-in member is matched on. Case-insensitive at the database
     /// level (citext), like <c>Resource.Email</c>.
     /// </summary>
     public string Email { get; private set; } = string.Empty;

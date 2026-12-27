@@ -8,8 +8,8 @@ namespace TimeSloth.Common.Tenancy;
 /// </summary>
 /// <remarks>
 /// This is not a back door for request handling. Request-scoped tenancy always
-/// comes from the token via the control-plane registry; an ambient override must
-/// never be set from user-controlled input.
+/// comes from the caller's own membership; an ambient override must never be set
+/// from user-controlled input.
 /// </remarks>
 public static class TenantScope
 {

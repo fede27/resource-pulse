@@ -17,8 +17,7 @@ namespace TimeSloth.Ops;
 /// only looked up, to publish its id.
 /// </para>
 /// <para>
-/// Touches no database: the tenant is re-pointed at the organization by
-/// <c>relink-tenant</c>, on the owner connection, as a separate step.
+/// Touches no database: Zitadel knows nothing of our tenants (ADR-0040).
 /// </para>
 /// </remarks>
 public static class IdentityCommands
@@ -159,7 +158,6 @@ public static class IdentityCommands
         await File.WriteAllTextAsync(Path.Combine(outDir, "spa.env"), spaEnv);
 
         report.Ok($"identity.json, api.env and spa.env written to {outDir}");
-        report.Info($"Next: relink-tenant --to-org {organizationId}");
 
         return report.ExitCode;
     }

@@ -17,11 +17,10 @@ using TimeSloth.Persistence.Tenancy;
 //   grant            the application role's DML privileges (before migrating)
 //   migrate          control plane + domain, on the owner connection
 //   verify           read-only: RLS on every tenant table, the role's privileges
-//   register-tenant  --org-id <id> --name <name>
-//   invite-owner     --org-id <id> --email <email>
-//   relink-tenant    --from-org <id> --to-org <id>   (owner connection; lookup key only)
-//   seed-demo        --org-id <id>
-//   smoke            --org-id <id> [--expect-demo-data true]
+//   register-tenant  --tenant <code> --name <name>
+//   invite-owner     --tenant <code> --email <email>
+//   seed-demo        --tenant <code>
+//   smoke            --tenant <code> [--expect-demo-data true]
 //
 //   provision-identity --issuer <https origin> --app-origin <https origin> --out-dir <dir>
 //                    Zitadel only, no database: project, SPA + API applications,
@@ -35,7 +34,7 @@ using TimeSloth.Persistence.Tenancy;
 var command = args.FirstOrDefault();
 if (command is null or "help" or "--help")
 {
-    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|relink-tenant|invite-owner|seed-demo|smoke|provision-identity> [--option value]...");
+    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity> [--option value]...");
     return 2;
 }
 
@@ -57,6 +56,9 @@ builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Migrations", LogLevel.I
 // The seeders' multi-collection loads warn about query splitting on every run; on a
 // one-shot write of a fixed dataset that is noise, not a signal.
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Query", LogLevel.Error);
+// A failed write is thrown as well, and reported once by whoever catches it.
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Update", LogLevel.None);
+builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
 
 OpsConnections connections = null!;
 if (needsDatabase)
@@ -108,9 +110,7 @@ try
         case "verify":
             return await DatabaseCommands.VerifyAsync(connections);
         case "register-tenant":
-            return await TenantCommands.RegisterTenantAsync(connections, Option("org-id"), Option("name"));
-        case "relink-tenant":
-            return await TenantCommands.RelinkTenantAsync(connections, Option("from-org"), Option("to-org"));
+            return await TenantCommands.RegisterTenantAsync(connections, Option("tenant"), Option("name"));
         case "provision-identity":
             return await IdentityCommands.ProvisionAsync(
                 configuration["Zitadel:ProvisionerToken"] is { Length: > 0 } provisionerToken
@@ -121,13 +121,13 @@ try
                 Option("out-dir"),
                 configuration.GetValue("allow-http", false));
         case "invite-owner":
-            return await TenantCommands.InviteOwnerAsync(host.Services, connections, Option("org-id"), Option("email"));
+            return await TenantCommands.InviteOwnerAsync(host.Services, connections, Option("tenant"), Option("email"));
         case "seed-demo":
-            return await TenantCommands.SeedDemoAsync(host.Services, connections, Option("org-id"));
+            return await TenantCommands.SeedDemoAsync(host.Services, connections, Option("tenant"));
         case "smoke":
         {
             var report = new Report();
-            var tenantId = await TenantCommands.FindTenantAsync(connections, Option("org-id"), report);
+            var tenantId = await TenantCommands.FindTenantAsync(connections, Option("tenant"), report);
             return tenantId is null
                 ? report.ExitCode
                 : await DatabaseCommands.SmokeAsync(connections, tenantId.Value, configuration.GetValue("expect-demo-data", false));

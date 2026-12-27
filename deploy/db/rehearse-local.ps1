@@ -116,27 +116,34 @@ GRANT CONNECT ON DATABASE timesloth TO timesloth_app;
     Write-Host ''
     Write-Host 'Second run passed.' -ForegroundColor Green
 
-    # Zitadel arrives after the database: the placeholder organization is re-pointed
-    # by running the same script with -RelinkFrom, twice (the second must be a no-op),
-    # and the tenant must be the SAME row afterwards - only its lookup key moves.
-    $tenantBefore = (Invoke-Native { & docker exec -e PGPASSWORD=$superPassword $container psql -tA -U postgres -d timesloth -c 'SELECT id FROM control_plane.tenants' }) -join ''
-    foreach ($round in 'first', 'second') {
-        Write-Host ''
-        Write-Host "Relinking the tenant to the identity organization ($round run) ..." -ForegroundColor Cyan
+    # A second tenant beside the first. The smoke test of each run proves that every
+    # person is led to their own tenant and that neither shows the other's rows.
+    Write-Host ''
+    Write-Host 'Adding a second tenant ...' -ForegroundColor Cyan
+    & (Join-Path $PSScriptRoot 'first-deploy.ps1') `
+        -DbHost 'localhost' -Port $HostPort `
+        -SslMode Disable -AllowPlaintext -Force `
+        -TenantCode 'second' -TenantName 'Second customer' `
+        -OwnerEmail 'owner@second.local' -SkipDemoData
+
+    # One person, one tenant (ADR-0040): the first tenant's owner must be refused.
+    Write-Host ''
+    Write-Host 'Inviting the first owner to the second tenant (must be REFUSED) ...' -ForegroundColor Cyan
+    $refused = $false
+    try {
         & (Join-Path $PSScriptRoot 'first-deploy.ps1') `
             -DbHost 'localhost' -Port $HostPort `
             -SslMode Disable -AllowPlaintext -Force `
-            -OwnerEmail 'owner@rehearsal.local' `
-            -OrganizationId 'rehearsal-zitadel-org' -RelinkFrom 'pending-zitadel-org' `
-            -SkipDemoData:$SkipDemoData
+            -TenantCode 'second' -OwnerEmail 'OWNER@rehearsal.local' -SkipDemoData
     }
-    $tenants = (Invoke-Native { & docker exec -e PGPASSWORD=$superPassword $container psql -tA -U postgres -d timesloth -c 'SELECT id || ''|'' || identity_organization_id FROM control_plane.tenants' }) -join ''
-    if ($tenants -ne "$tenantBefore|rehearsal-zitadel-org") {
-        throw "Relink rehearsal FAILED: expected the one tenant $tenantBefore mapped to rehearsal-zitadel-org, found '$tenants'."
+    catch {
+        if ("$_" -notlike '*Owner invite*') { throw }
+        $refused = $true
     }
+    if (-not $refused) { throw 'Rehearsal FAILED: one address was invited to two tenants.' }
 
     Write-Host ''
-    Write-Host "Relink passed: tenant $tenantBefore now maps to rehearsal-zitadel-org." -ForegroundColor Green
+    Write-Host 'Two tenants, one person each: passed.' -ForegroundColor Green
 }
 finally {
     $env:TIMESLOTH_OWNER_PASSWORD = $null

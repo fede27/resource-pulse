@@ -27,9 +27,7 @@
     minted only when it does not, because every mint leaves another credential
     alive until it expires.
 
-    The database is not touched. The tenant is re-pointed from the placeholder
-    organization to the real one by deploy/db/first-deploy.ps1 -RelinkFrom; the
-    exact command line is printed at the end.
+    The database is not touched: Zitadel knows nothing of the tenants (ADR-0040).
 
 .PARAMETER PatFile
     The provisioning token written by first-setup.ps1 (pat.txt).
@@ -110,7 +108,3 @@ $identity = Get-Content -LiteralPath (Join-Path $OutDir 'identity.json') -Raw | 
 Write-Host ''
 Write-Host 'Identity provisioned.' -ForegroundColor Green
 Write-Host "Organization '$($identity.OrganizationName)': $($identity.OrganizationId)"
-Write-Host ''
-Write-Host 'Re-point the tenant at it (owner connection, no tenant data moves):'
-Write-Host "  .\deploy\db\first-deploy.ps1 <same -DbHost/-Port/-SslMode/-OwnerEmail as the first run> ``"
-Write-Host "      -OrganizationId $($identity.OrganizationId) -RelinkFrom pending-zitadel-org"

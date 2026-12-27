@@ -19,7 +19,9 @@ namespace TimeSloth.Hosting.Auth;
 /// <b>Ordering is a correctness requirement, not a preference.</b> It must run
 /// after <see cref="TenantResolutionMiddleware"/>, because the membership table is
 /// tenant-scoped and RLS-protected: with no tenant in the Postgres session the
-/// read returns nothing and every caller silently becomes a non-member.
+/// read returns nothing and every caller silently becomes a non-member. The tenant
+/// was found from this same membership (ADR-0040); it is read again here under the
+/// ordinary tenant policy, and a pending invite is claimed.
 /// </para>
 /// </remarks>
 public sealed class AccessResolutionMiddleware(RequestDelegate next)

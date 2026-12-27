@@ -1,42 +1,26 @@
 using System.Text;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TimeSloth.Zitadel;
-using TimeSloth.Domain.Tenancy;
-using TimeSloth.Persistence.ControlPlane;
 
 // Deterministic, idempotent dev bootstrap (ADR-0029).
 //
 // Runs after Zitadel reports healthy and before the API and SPA start. It:
 //   1. authenticates with the machine-user PAT Zitadel wrote at first init,
 //   2. ensures the project and its two applications exist (search-then-create),
-//   3. registers the Zitadel organization in OUR control-plane tenant registry,
-//   4. writes the resulting ids where the API and the SPA read them.
+//   3. writes the resulting ids where the API and the SPA read them.
+//
+// It touches no database: tenants and memberships are ours, and the API's dev
+// startup creates them (ADR-0040).
 //
 // Re-running it is a no-op. It is dev-only: it never runs in production, where
 // the identity configuration is provisioned out of band.
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();
-
-// Must mirror the API's registration exactly: without the naming convention the
-// context looks for "Tenants", and without the history-table override it looks
-// for the wrong migrations table — either way it does not see the schema the
-// control-plane migration actually created.
-//
-// This one connects with the OWNER credentials Aspire provides (unlike the API,
-// which uses the restricted application role): it applies the control-plane
-// migration and writes the tenant row.
-builder.AddNpgsqlDbContext<ControlPlaneDbContext>(
-    "timesloth-db",
-    configureDbContextOptions: options => options
-        .UseSnakeCaseNamingConvention()
-        .UseNpgsql(npgsql => npgsql.MigrationsHistoryTable(
-            "__ef_migrations_history", ControlPlaneDbContext.SchemaName)));
 
 using var host = builder.Build();
 var log = host.Services.GetRequiredService<ILogger<Program>>();
@@ -120,30 +104,6 @@ else
 
 log.LogInformation("Zitadel project {ProjectId}; SPA {SpaClientId}; API {ApiClientId}",
     projectId, spaClientId, apiClientId);
-
-// ── Control plane: map the organization to a tenant of ours ──────────────────
-// The organization id is a LOOKUP KEY, never the tenant id itself: keeping our
-// own identifier means a tenant can be re-federated without rewriting a single
-// row of planning data.
-var controlPlane = host.Services.GetRequiredService<ControlPlaneDbContext>();
-await controlPlane.Database.MigrateAsync(ct);
-
-var tenant = await controlPlane.Tenants
-    .FirstOrDefaultAsync(t => t.IdentityOrganizationId == organizationId, ct);
-
-if (tenant is null)
-{
-    tenant = Tenant.Create(organizationId, organizationName);
-    controlPlane.Tenants.Add(tenant);
-    await controlPlane.SaveChangesAsync(ct);
-    log.LogInformation("Registered tenant {TenantId} for organization {OrganizationId}",
-        tenant.Id, organizationId);
-}
-else
-{
-    log.LogInformation("Tenant {TenantId} already mapped to organization {OrganizationId}",
-        tenant.Id, organizationId);
-}
 
 // ── Publish the configuration ────────────────────────────────────────────────
 var apiConfig = new
