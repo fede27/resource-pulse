@@ -1,37 +1,30 @@
 import { Button, Result } from 'antd';
 import { useTranslation } from 'react-i18next';
 
-import { useStyles } from './LoginPage.styles';
+import { LoginLayout } from './LoginLayout';
 
 /**
- * Where "forgot your password?" and "contact your administrator" land today.
+ * "Contact your administrator" — for whoever the self-service paths cannot help:
+ * no account yet, or no access to the mailbox the reset link goes to.
  *
- * Deliberately an honest dead end rather than a missing link (ADR-0031): the
- * self-service reset flow — Zitadel's password-reset code, the mail round trip and
- * a second form — is a slice of its own. A link that says what the situation is
- * costs one screen; a link that 404s, or no link at all on a page where every
- * other product puts one, costs a support request.
+ * It carries no address: before sign-in there is no tenant, so the page cannot
+ * know whose administrator it would be naming.
  */
 export function LoginHelpPage() {
   const { t } = useTranslation();
-  const { styles } = useStyles();
 
   return (
-    <div className={styles.page}>
-      <div className={styles.column}>
-        <div className={styles.card}>
-          <Result
-            status="info"
-            title={t('auth.login.forgotTitle')}
-            subTitle={t('auth.login.forgotBody')}
-            extra={
-              <Button type="primary" href="/login">
-                {t('auth.login.backToLogin')}
-              </Button>
-            }
-          />
-        </div>
-      </div>
-    </div>
+    <LoginLayout>
+      <Result
+        status="info"
+        title={t('auth.help.title')}
+        subTitle={t('auth.help.body')}
+        extra={
+          <Button type="primary" href="/login">
+            {t('auth.login.backToLogin')}
+          </Button>
+        }
+      />
+    </LoginLayout>
   );
 }

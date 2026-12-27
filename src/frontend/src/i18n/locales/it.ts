@@ -20,11 +20,16 @@ export const it = {
       submitting: 'Accesso in corso…',
       ssoDivider: 'oppure continua con',
       ssoGoogle: 'Continua con Google',
-      ssoMicrosoft: 'Continua con Microsoft',
-      ssoComingSoon: 'Disponibile prossimamente',
+      googleCompleting: 'Completamento dell’accesso con Google…',
+      googleCancelled: 'Accesso con Google annullato. Riprova, oppure usa email e password.',
+      googleFailed: 'L’accesso con Google non è riuscito. Riprova, oppure usa email e password.',
+      linkTitle: 'Hai già un account',
+      linkSubtitle: 'Per usare Google con {{email}}, inserisci una volta la password di questo account.',
+      linkSubmit: 'Collega Google e accedi',
+      expiredTitle: 'Accesso scaduto',
+      startAgain: 'Ricomincia l’accesso',
       noAccount: 'Non hai un account?',
       contactAdmin: "Contatta l'amministratore",
-      invalidCredentials: 'Email o password non corretti.',
       genericError: 'Non è stato possibile completare l’accesso. Riprova.',
       redirecting: 'Accesso eseguito. Reindirizzamento…',
       changeTitle: 'Aggiorna la password',
@@ -38,10 +43,38 @@ export const it = {
       additionalFactorTitle: 'Serve un altro fattore',
       additionalFactorBody:
         'Il tuo account usa una passkey o un codice di verifica, che questa pagina non gestisce ancora. Completa l’accesso dalla pagina di Zitadel.',
-      forgotTitle: 'Recupero password',
-      forgotBody:
-        'Il recupero password automatico non è ancora attivo. Chiedi a un amministratore di reimpostarla.',
       backToLogin: 'Torna all’accesso',
+    },
+    password: {
+      rulesTitle: 'La password deve avere:',
+      ruleLength: 'almeno {{min}} caratteri',
+      ruleUppercase: 'una lettera maiuscola non accentata (A–Z)',
+      ruleLowercase: 'una lettera minuscola non accentata (a–z)',
+      ruleNumber: 'un numero (0–9)',
+      ruleSymbol: 'un simbolo, per esempio ! ? - _',
+    },
+    forgot: {
+      title: 'Recupera la password',
+      subtitle: 'Ti mandiamo una mail con un link per sceglierne una nuova.',
+      loginNameHint: 'Lo stesso che usi per accedere.',
+      submit: 'Mandami il link',
+      sentTitle: 'Controlla la posta',
+      sentBody:
+        'Se l’utente esiste, ti abbiamo mandato una mail con il link per scegliere una nuova password. Se non arriva entro qualche minuto, controlla lo spam. Se di solito accedi con Google, non hai una password da recuperare.',
+      noMailAccess: 'Non hai accesso alla mail?',
+    },
+    reset: {
+      title: 'Scegli una nuova password',
+      subtitle: 'Dopo averla salvata, accedi con la nuova password.',
+      submit: 'Salva la password',
+      doneTitle: 'Password aggiornata',
+      doneBody: 'Ora puoi accedere con la nuova password.',
+      deadLinkTitle: 'Questo link non è più valido',
+      requestNew: 'Richiedi un nuovo link',
+    },
+    help: {
+      title: 'Contatta l’amministratore',
+      body: 'Gli account li crea chi amministra TimeSloth nella tua azienda. Scrivigli se non hai ancora un account, o se non hai più accesso alla casella di posta con cui sei registrato.',
     },
   },
   access: {
@@ -1353,6 +1386,13 @@ export const it = {
     inUseDemands: 'domande: {{n}}',
     inUseCoverages: 'coperture: {{n}}',
     inUseConstraints: 'vincoli esterni: {{n}}',
+    passwordTooShort: 'è troppo corta',
+    passwordTooLong: 'è troppo lunga: il massimo è 72 caratteri, meno se usi accenti o emoji',
+    passwordUppercase: 'manca una lettera maiuscola non accentata (A–Z)',
+    passwordLowercase: 'manca una lettera minuscola non accentata (a–z)',
+    passwordNumber: 'manca un numero (0–9)',
+    passwordSymbol: 'manca un simbolo, per esempio ! ? - _',
+    passwordOther: 'non rispetta le regole di sicurezza',
     codes: {
       'hard-requires-commitment':
         'Una copertura può diventare Hard solo su un progetto con commitment {{required}}. Questo progetto è «{{level}}»: alza il commitment dal menu ⋮ del progetto e riprova.',
@@ -1378,6 +1418,23 @@ export const it = {
       'role-in-use':
         'Il ruolo «{{role}}» è ancora usato da {{resources}} persone e {{demands}} domande: riassegnali prima di eliminarlo.',
       'team-in-use': 'Il team «{{team}}» ha ancora {{resources}} persone: spostale prima di eliminarlo.',
+      'password-rejected': 'La password non è stata accettata: {{why}}. Scegline un’altra.',
+      'password-reset-link-invalid':
+        'Il link per reimpostare la password è scaduto, è già stato usato o è stato sostituito da uno più recente. Richiedine uno nuovo.',
+      'invalid-credentials':
+        'Email o password non corretti.',
+      'account-locked':
+        'L’account è bloccato per troppi tentativi falliti. Riprova più tardi, o contatta l’amministratore.',
+      'sign-in-expired':
+        'Questo accesso è scaduto o è già stato usato. Ricomincia dall’inizio.',
+      'google-sign-in-unavailable':
+        'L’accesso con Google non è disponibile in questo momento. Usa email e password.',
+      'google-email-not-verified':
+        'Google non ha verificato l’indirizzo email di questo account, quindi non possiamo usarlo per accedere.',
+      'google-account-unknown':
+        'Nessun account TimeSloth corrisponde a questo account Google. Chiedi all’amministratore di crearlo.',
+      'google-account-not-linkable':
+        'Esiste già un account con {{email}}, ma da qui non si può collegare a Google. Accedi come fai di solito, oppure contatta l’amministratore.',
     },
   },
 } as const;

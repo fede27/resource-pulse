@@ -69,6 +69,25 @@ function inUseOf(t: TFunction, args: Record<string, unknown>): string {
   return parts.join(', ');
 }
 
+function passwordReasonOf(t: TFunction, value: unknown): string {
+  switch (value) {
+    case 'tooShort':
+      return t('problems.passwordTooShort');
+    case 'tooLong':
+      return t('problems.passwordTooLong');
+    case 'uppercase':
+      return t('problems.passwordUppercase');
+    case 'lowercase':
+      return t('problems.passwordLowercase');
+    case 'number':
+      return t('problems.passwordNumber');
+    case 'symbol':
+      return t('problems.passwordSymbol');
+    default:
+      return t('problems.passwordOther');
+  }
+}
+
 // The user's sentence for a coded refusal: the pieces turned into words, then
 // the code's own sentence. Exhaustive on purpose — a code added to the catalogue
 // without a branch here stops this function compiling ("lacks ending return").
@@ -133,5 +152,23 @@ export function problemMessage(t: TFunction, problem: Problem): string {
       });
     case ProblemCode.TeamInUse:
       return t('problems.codes.team-in-use', { team: text(args.team), resources: count(args.resources) });
+    case ProblemCode.PasswordRejected:
+      return t('problems.codes.password-rejected', { why: passwordReasonOf(t, args.reason) });
+    case ProblemCode.PasswordResetLinkInvalid:
+      return t('problems.codes.password-reset-link-invalid');
+    case ProblemCode.InvalidCredentials:
+      return t('problems.codes.invalid-credentials');
+    case ProblemCode.AccountLocked:
+      return t('problems.codes.account-locked');
+    case ProblemCode.SignInExpired:
+      return t('problems.codes.sign-in-expired');
+    case ProblemCode.GoogleSignInUnavailable:
+      return t('problems.codes.google-sign-in-unavailable');
+    case ProblemCode.GoogleEmailNotVerified:
+      return t('problems.codes.google-email-not-verified');
+    case ProblemCode.GoogleAccountUnknown:
+      return t('problems.codes.google-account-unknown');
+    case ProblemCode.GoogleAccountNotLinkable:
+      return t('problems.codes.google-account-not-linkable', { email: text(args.email) });
   }
 }

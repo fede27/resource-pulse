@@ -102,6 +102,22 @@ var smtpProviderId = await zitadel.EnsureSmtpProviderAsync(
 log.LogInformation("Zitadel SMTP provider {SmtpProviderId} active, delivering to {SmtpHost}",
     smtpProviderId, config["Bootstrap:SmtpHost"]);
 
+// Google sign-in is optional: it needs an OAuth client of the developer's own
+// (docs/federated-identity.md §8). Without one the page simply has no Google button,
+// and everything else starts as before.
+var googleClientId = config["Google:ClientId"];
+var googleClientSecret = config["Google:ClientSecret"];
+string? googleIdpId = null;
+if (string.IsNullOrWhiteSpace(googleClientId) || string.IsNullOrWhiteSpace(googleClientSecret))
+{
+    log.LogInformation("No Google OAuth client configured: Google sign-in stays off");
+}
+else
+{
+    googleIdpId = await zitadel.EnsureGoogleIdpAsync(googleClientId, googleClientSecret, ct);
+    log.LogInformation("Zitadel Google provider {GoogleIdpId} ready", googleIdpId);
+}
+
 log.LogInformation("Zitadel project {ProjectId}; SPA {SpaClientId}; API {ApiClientId}",
     projectId, spaClientId, apiClientId);
 
@@ -140,7 +156,15 @@ var apiConfig = new
         SpaClientId = spaClientId,
         // The login client's PAT. Development only: this file is gitignored and
         // in production the credential is provisioned out of band.
-        LoginClientToken = loginClientToken
+        LoginClientToken = loginClientToken,
+        // Null when Google is not configured: the API then offers no Google button.
+        GoogleIdpId = googleIdpId
+    },
+    Login = new
+    {
+        // Where the password-reset mail and Google point back to. Same origin Zitadel sends
+        // authorization requests to.
+        AppOrigin = Required(config, "Bootstrap:SpaLoginUri")
     }
 };
 

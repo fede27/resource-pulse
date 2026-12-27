@@ -34,9 +34,18 @@ Database - both containers, application role ONLY:
   Db__Host                 instance endpoint host            plain
   Db__Port                 instance endpoint port            plain
   Db__Database             timesloth                         plain
-  Db__SslMode              VerifyFull (or VerifyCA)          plain
+  Db__SslMode              VerifyCA on the private network   plain
+                           (VerifyFull only on the public endpoint)
   Db__RootCertificatePem   the instance CA certificate, PEM  plain (it is public);
                            real newlines, or \n escapes
+
+  Why VerifyCA on the private network: the instance certificate (self-signed,
+  downloaded from the console) names only the PUBLIC endpoint - its IPs and
+  rw-<id>.rdb.<region>.scw.cloud - never the private-network address (172.16.x.y).
+  VerifyFull then fails every connection with "The remote certificate was
+  rejected by the provided RemoteCertificateValidationCallback" (first deploy,
+  2026-12-23). VerifyCA still pins the certificate - only the holder of its
+  private key can complete the handshake - and skips only the name check.
   Db__MaxPoolSize          app: 20, worker: 5                plain
   Tenancy__AppDbRole       timesloth_app                     plain
   Tenancy__AppDbPassword   password of timesloth_app         SECRET
@@ -61,6 +70,16 @@ App container only - identity (values from api.env):
   Zitadel__SpaClientId        from api.env                   plain
   Zitadel__LoginClientToken   login-client-token.txt         SECRET
                               (then delete the file)
+  Zitadel__GoogleIdpId        from api.env                   plain
+                              the provider named 'Google' on the Zitadel console;
+                              without it the page has no Google button
+  Login__AppOrigin            https://app.timesloth.it       plain
+                              REQUIRED: the container does not start without it.
+                              Where the password-reset mail and Google send the
+                              browser back; an origin, no path, no final slash
+
+  Google's client secret is NOT here: it lives in Zitadel only. On the Google
+  OAuth client the redirect URI is https://auth.timesloth.it/idps/callback.
 
 App container only - the proxy in front:
 
@@ -106,5 +125,11 @@ Worker only:
     within the same minute, ONE from another network (a phone on mobile data):
     it must answer 400, not 429. A 429 there means the proxy chain is longer than
     one hop and every caller shares one bucket: raise ForwardLimit and test again.
+  - Password reset: "Password dimenticata?" for a user with a password. The mail
+    arrives, its link opens https://app.timesloth.it/login/reset, and the new
+    password works. A second use of the link is refused.
+  - Google, in a private window: an invited address enters with its role; an
+    address nobody invited gets "Non hai accesso". "redirect_uri_mismatch" means
+    the redirect URI above is missing from the Google OAuth client.
   - The worker's log shows "Swept tenant ..." within a minute of starting, and the
     dashboard stops saying the detector has never run.

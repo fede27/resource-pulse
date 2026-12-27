@@ -27,4 +27,13 @@ export const ProblemCode = {
   NodeInUse: 'node-in-use',
   RoleInUse: 'role-in-use',
   TeamInUse: 'team-in-use',
+  PasswordRejected: 'password-rejected',
+  PasswordResetLinkInvalid: 'password-reset-link-invalid',
+  InvalidCredentials: 'invalid-credentials',
+  AccountLocked: 'account-locked',
+  SignInExpired: 'sign-in-expired',
+  GoogleSignInUnavailable: 'google-sign-in-unavailable',
+  GoogleEmailNotVerified: 'google-email-not-verified',
+  GoogleAccountUnknown: 'google-account-unknown',
+  GoogleAccountNotLinkable: 'google-account-not-linkable',
 } as const;

@@ -32,6 +32,15 @@ const ARGS: Record<ProblemCode, Record<string, unknown>> = {
   [ProblemCode.NodeInUse]: { node: 'Portale', demands: 1, coverages: 3 },
   [ProblemCode.RoleInUse]: { role: 'QA Engineer', resources: 4, demands: 2 },
   [ProblemCode.TeamInUse]: { team: 'Platform', resources: 5 },
+  [ProblemCode.PasswordRejected]: { reason: 'uppercase' },
+  [ProblemCode.PasswordResetLinkInvalid]: {},
+  [ProblemCode.InvalidCredentials]: {},
+  [ProblemCode.AccountLocked]: {},
+  [ProblemCode.SignInExpired]: {},
+  [ProblemCode.GoogleSignInUnavailable]: {},
+  [ProblemCode.GoogleEmailNotVerified]: {},
+  [ProblemCode.GoogleAccountUnknown]: {},
+  [ProblemCode.GoogleAccountNotLinkable]: { email: 'anna@azienda.it' },
 };
 
 describe('problemMessage', () => {

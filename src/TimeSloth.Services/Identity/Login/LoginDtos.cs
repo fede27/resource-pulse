@@ -21,7 +21,13 @@ public enum LoginStep
     /// The user carries a factor this page does not implement (passkey, TOTP,
     /// OTP). Honest dead end with an explanation rather than a silent failure.
     /// </summary>
-    AdditionalFactorRequired
+    AdditionalFactorRequired,
+
+    /// <summary>
+    /// Google vouched for an address that already belongs to an account not linked
+    /// to it. The page asks for that account's password, and only then links them.
+    /// </summary>
+    GoogleLinkRequired
 }
 
 /// <summary>The public half of a sign-in attempt — everything safe to send to the browser.</summary>
@@ -35,6 +41,12 @@ public sealed record LoginResultDto
     /// PKCE flow, which is why nothing downstream of the redirect had to change.
     /// </summary>
     public string? CallbackUrl { get; init; }
+
+    /// <summary>
+    /// Populated only on <see cref="LoginStep.GoogleLinkRequired"/>. It says an
+    /// account exists, to somebody who has just proved to Google the address is theirs.
+    /// </summary>
+    public string? Email { get; init; }
 }
 
 /// <summary>
@@ -59,6 +71,9 @@ public sealed record LoginOutcome
 
     /// <summary>Set only when <see cref="LoginStep.PasswordChangeRequired"/> — the step that has a "next call".</summary>
     public PendingLoginSession? Session { get; init; }
+
+    /// <summary>Set only when <see cref="LoginStep.GoogleLinkRequired"/>.</summary>
+    public GoogleLinkCandidate? GoogleLink { get; init; }
 }
 
 /// <summary>
@@ -70,4 +85,21 @@ public sealed record AuthRequestInfoDto
 
     /// <summary>The address the client suggested, used to prefill the form. Usually null.</summary>
     public string? LoginHint { get; init; }
+}
+
+/// <summary>
+/// The identity provider's password rules, read from it and passed on.
+/// </summary>
+/// <remarks>
+/// Letters and digits mean ASCII ones: Zitadel does not count <c>È</c> as an
+/// uppercase letter. The page has to say so, or a password that visibly meets the
+/// rules is refused.
+/// </remarks>
+public sealed record PasswordPolicyDto
+{
+    public required int MinLength { get; init; }
+    public required bool RequiresUppercase { get; init; }
+    public required bool RequiresLowercase { get; init; }
+    public required bool RequiresNumber { get; init; }
+    public required bool RequiresSymbol { get; init; }
 }

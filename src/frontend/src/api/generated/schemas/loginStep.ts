@@ -13,4 +13,5 @@ export const LoginStep = {
   Completed: 0,
   PasswordChangeRequired: 1,
   AdditionalFactorRequired: 2,
+  GoogleLinkRequired: 3,
 } as const;

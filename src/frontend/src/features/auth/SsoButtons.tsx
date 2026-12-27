@@ -1,13 +1,13 @@
 /* eslint-disable no-restricted-syntax --
- * The only sanctioned hex outside src/app/palette.ts. These are Google's and
- * Microsoft's registered brand marks: their colours are fixed by the respective
- * brand guidelines, are not part of our design language, and must NOT be derived
- * from our palette or re-themed. Deriving them would be both wrong and a
- * trademark problem.
+ * The only sanctioned hex outside src/app/palette.ts. This is Google's
+ * registered brand mark: its colours are fixed by Google's brand guidelines, are
+ * not part of our design language, and must NOT be derived from our palette or
+ * re-themed. Deriving them would be both wrong and a trademark problem.
  */
-import { Button, Tooltip } from 'antd';
+import { Button, Divider } from 'antd';
 import { useTranslation } from 'react-i18next';
 
+import { useLoginGetSignInOptions } from '@/api/generated/login/login';
 import { useStyles } from './LoginPage.styles';
 
 function GoogleMark() {
@@ -33,53 +33,30 @@ function GoogleMark() {
   );
 }
 
-function MicrosoftMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 23 23" aria-hidden focusable="false">
-      <path fill="#f35325" d="M1 1h10v10H1z" />
-      <path fill="#81bc06" d="M12 1h10v10H12z" />
-      <path fill="#05a6f0" d="M1 12h10v10H1z" />
-      <path fill="#ffba08" d="M12 12h10v10H12z" />
-    </svg>
-  );
-}
-
 /**
- * Federated sign-in, shown but not yet wired (ADR-0031).
+ * Federated sign-in (ADR-0031): Google, and only where it is configured.
  *
- * Deliberately rendered `disabled` rather than hidden, against the repo's usual
- * "hide, don't disable" rule. That rule is about *capabilities a role does not
- * have* — hiding those avoids teasing the user with something they can never do.
- * Here the gap is temporal, not permissional: these providers are planned, and
- * showing them tells a user arriving with a corporate identity that the door is
- * being built rather than letting them conclude it will never exist.
- *
- * Wiring them up means configuring the identity providers in Zitadel and adding
- * the IDP-intent branch to the login service — one handler each, no change to
- * the surrounding page.
+ * The server says whether it is — the page never learns the provider's id. While
+ * the answer is unknown, or if it cannot be had, nothing is shown: the password
+ * form works on its own, and a button that may lead nowhere is not worth drawing.
  */
-export function SsoButtons() {
+export function SsoButtons({ disabled, onGoogle }: { disabled: boolean; onGoogle: () => void }) {
   const { t } = useTranslation();
   const { styles } = useStyles();
+  const { data } = useLoginGetSignInOptions({ query: { staleTime: Infinity } });
+
+  if (!data?.google) return null;
 
   return (
-    <div className={styles.ssoStack}>
-      <Tooltip title={t('auth.login.ssoComingSoon')}>
-        {/* A disabled button receives no pointer events, so the tooltip needs a
-            live element to hang off. */}
-        <span>
-          <Button block size="large" disabled icon={<GoogleMark />}>
-            {t('auth.login.ssoGoogle')}
-          </Button>
-        </span>
-      </Tooltip>
-      <Tooltip title={t('auth.login.ssoComingSoon')}>
-        <span>
-          <Button block size="large" disabled icon={<MicrosoftMark />}>
-            {t('auth.login.ssoMicrosoft')}
-          </Button>
-        </span>
-      </Tooltip>
-    </div>
+    <>
+      <Divider className={styles.divider} plain>
+        {t('auth.login.ssoDivider')}
+      </Divider>
+      <div className={styles.ssoStack}>
+        <Button block size="large" icon={<GoogleMark />} disabled={disabled} onClick={onGoogle}>
+          {t('auth.login.ssoGoogle')}
+        </Button>
+      </div>
+    </>
   );
 }

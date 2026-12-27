@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Divider, Form, Input, Result, Typography } from 'antd';
-import { ClockCircleOutlined } from '@ant-design/icons';
+import { Alert, Button, Form, Input, Result, Spin, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import { isOidcConfigured, startSignInRedirect } from '@/auth/config';
+import { LoginLayout } from './LoginLayout';
+import { NewPasswordForm } from './NewPasswordForm';
 import { SsoButtons } from './SsoButtons';
-import { navigation, useLogin } from './useLogin';
+import { navigation, readGoogleReturn, useLogin } from './useLogin';
 import { useStyles } from './LoginPage.styles';
 
 /** Zitadel appends this when it hands an authorization request to our page. */
 const AUTH_REQUEST_PARAM = 'authRequest';
 
 type CredentialsForm = { loginName: string; password: string };
-type PasswordForm = { newPassword: string; confirmPassword: string };
 
 /**
  * Our own sign-in screen (ADR-0031), replacing Zitadel's hosted login.
@@ -26,8 +26,19 @@ export function LoginPage() {
   const { t } = useTranslation();
   const { styles } = useStyles();
   const authRequestId = useAuthRequestId();
-  const { phase, error, submitting, redirecting, submitCredentials, submitNewPassword } =
-    useLogin(authRequestId);
+  // Read once: the hook takes the token out of the address right after.
+  const [googleReturn] = useState(() => readGoogleReturn(window.location.search));
+  const {
+    phase,
+    error,
+    submitting,
+    redirecting,
+    email,
+    submitCredentials,
+    submitNewPassword,
+    startGoogle,
+    linkGoogle,
+  } = useLogin(authRequestId, googleReturn);
 
   // Two ways to arrive here without an authorization request: a bookmark, or a
   // reload after the id has been spent. Neither can complete a sign-in, so bounce
@@ -46,105 +57,104 @@ export function LoginPage() {
 
   if (!isOidcConfigured || !authRequestId) {
     return (
-      <div className={styles.page}>
-        <div className={styles.column}>
-          <Brand />
-          <div className={styles.card}>
-            <Typography.Text type="secondary">{t('auth.signingIn')}</Typography.Text>
-          </div>
-        </div>
-      </div>
+      <LoginLayout>
+        <Typography.Text type="secondary">{t('auth.signingIn')}</Typography.Text>
+      </LoginLayout>
     );
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.column}>
-        <Brand />
-
-        <div className={styles.card}>
-          {phase === 'additionalFactor' ? (
-            <Result
-              status="info"
-              title={t('auth.login.additionalFactorTitle')}
-              subTitle={t('auth.login.additionalFactorBody')}
-            />
-          ) : (
-            <>
-              <div className={styles.title}>
-                {phase === 'passwordChange' ? t('auth.login.changeTitle') : t('auth.login.title')}
-              </div>
-              <div className={styles.subtitle}>
-                {phase === 'passwordChange'
-                  ? t('auth.login.changeSubtitle')
-                  : t('auth.login.subtitle')}
-              </div>
-
-              {redirecting ? (
-                <Alert
-                  className={styles.alert}
-                  type="success"
-                  showIcon
-                  message={t('auth.login.redirecting')}
-                />
-              ) : null}
-              {error ? (
-                <Alert className={styles.alert} type="error" showIcon message={error} />
-              ) : null}
-
-              {phase === 'passwordChange' ? (
-                <PasswordChangeForm
-                  submitting={submitting || redirecting}
-                  onSubmit={(v) => void submitNewPassword(v.newPassword)}
-                />
-              ) : (
-                <CredentialsForm
-                  submitting={submitting || redirecting}
-                  onSubmit={(v) => void submitCredentials(v.loginName, v.password)}
-                />
-              )}
-            </>
-          )}
-
-          {/* Federated sign-in belongs to the credentials step only: mid-flow it
-              would abandon a password the user has already proved. */}
-          {phase === 'credentials' ? (
-            <>
-              <Divider className={styles.divider} plain>
-                {t('auth.login.ssoDivider')}
-              </Divider>
-              <SsoButtons />
-            </>
-          ) : null}
-        </div>
-
-        <div className={styles.footer}>
-          {t('auth.login.noAccount')}{' '}
+    <LoginLayout
+      footer={
+        <>
+          {/* Not while linking: that screen has just said the account exists. */}
+          {phase === 'googleLink' ? null : <>{t('auth.login.noAccount')} </>}
           {/* Plain anchors, not <Link>: this screen sits outside the app shell on
               purpose, and there is no state worth preserving between two static
               pages. A router dependency would only tie the sign-in screen to the
               thing it deliberately renders before. */}
           <Typography.Link href="/login/help">{t('auth.login.contactAdmin')}</Typography.Link>
+        </>
+      }
+    >
+      {phase === 'additionalFactor' ? (
+        <Result
+          status="info"
+          title={t('auth.login.additionalFactorTitle')}
+          subTitle={t('auth.login.additionalFactorBody')}
+        />
+      ) : phase === 'expired' ? (
+        <Result
+          status="warning"
+          title={t('auth.login.expiredTitle')}
+          subTitle={error}
+          extra={
+            // Without an id, /login asks the identity provider for a fresh one.
+            <Button type="primary" href="/login">
+              {t('auth.login.startAgain')}
+            </Button>
+          }
+        />
+      ) : phase === 'googleReturn' && !redirecting ? (
+        <div className={styles.waiting} role="status">
+          <Spin />
+          <span>{t('auth.login.googleCompleting')}</span>
         </div>
-      </div>
-    </div>
-  );
-}
+      ) : (
+        <>
+          <div className={styles.title}>
+            {phase === 'passwordChange'
+              ? t('auth.login.changeTitle')
+              : phase === 'googleLink'
+                ? t('auth.login.linkTitle')
+                : t('auth.login.title')}
+          </div>
+          <div className={styles.subtitle}>
+            {phase === 'passwordChange'
+              ? t('auth.login.changeSubtitle')
+              : phase === 'googleLink'
+                ? t('auth.login.linkSubtitle', { email: email ?? '' })
+                : t('auth.login.subtitle')}
+          </div>
 
-function Brand() {
-  const { t } = useTranslation();
-  const { styles } = useStyles();
+          {redirecting ? (
+            <Alert
+              className={styles.alert}
+              type="success"
+              showIcon
+              message={t('auth.login.redirecting')}
+            />
+          ) : null}
+          {error ? (
+            <Alert className={styles.alert} type="error" showIcon message={error} />
+          ) : null}
 
-  return (
-    <div className={styles.brand}>
-      <div className={styles.mark}>
-        <ClockCircleOutlined />
-      </div>
-      <div>
-        <div className={styles.productName}>{t('auth.login.productName')}</div>
-        <div className={styles.productTagline}>{t('auth.login.productTagline')}</div>
-      </div>
-    </div>
+          {phase === 'passwordChange' ? (
+            <NewPasswordForm
+              submitting={submitting || redirecting}
+              submitLabel={t('auth.login.changeSubmit')}
+              onSubmit={(password) => void submitNewPassword(password)}
+            />
+          ) : phase === 'googleLink' ? (
+            <LinkGoogleForm
+              submitting={submitting || redirecting}
+              onSubmit={(password) => void linkGoogle(password)}
+            />
+          ) : phase === 'googleReturn' ? null : (
+            <CredentialsForm
+              submitting={submitting || redirecting}
+              onSubmit={(v) => void submitCredentials(v.loginName, v.password)}
+            />
+          )}
+        </>
+      )}
+
+      {/* Federated sign-in belongs to the credentials step only: mid-flow it
+          would abandon a password the user has already proved. */}
+      {phase === 'credentials' ? (
+        <SsoButtons disabled={submitting || redirecting} onGoogle={() => void startGoogle()} />
+      ) : null}
+    </LoginLayout>
   );
 }
 
@@ -189,7 +199,7 @@ function CredentialsForm({
           label: nesting a link there makes the field's accessible name read
           "Password Password dimenticata?". */}
       <div className={styles.forgotRow}>
-        <Typography.Link href="/login/help">{t('auth.login.forgotPassword')}</Typography.Link>
+        <Typography.Link href="/login/forgot">{t('auth.login.forgotPassword')}</Typography.Link>
       </div>
 
       <Button type="primary" htmlType="submit" block size="large" loading={submitting}>
@@ -199,52 +209,47 @@ function CredentialsForm({
   );
 }
 
-function PasswordChangeForm({
+/**
+ * An account with this address already exists: its password, once, is what allows
+ * linking Google to it. The address alone never does (ADR-0031).
+ */
+function LinkGoogleForm({
   submitting,
   onSubmit,
 }: {
   submitting: boolean;
-  onSubmit: (values: PasswordForm) => void;
+  onSubmit: (password: string) => void;
 }) {
   const { t } = useTranslation();
+  const { styles } = useStyles();
 
   return (
-    <Form<PasswordForm> layout="vertical" onFinish={onSubmit} requiredMark={false}>
+    <Form<{ password: string }>
+      layout="vertical"
+      onFinish={(v) => onSubmit(v.password)}
+      requiredMark={false}
+    >
       <Form.Item
-        name="newPassword"
-        label={t('auth.login.newPasswordLabel')}
-        rules={[{ required: true, message: t('auth.login.newPasswordRequired') }]}
+        name="password"
+        label={t('auth.login.passwordLabel')}
+        rules={[{ required: true, message: t('auth.login.passwordRequired') }]}
       >
         <Input.Password
           size="large"
-          autoComplete="new-password"
+          autoComplete="current-password"
           autoFocus
-          placeholder={t('auth.login.newPasswordPlaceholder')}
+          placeholder={t('auth.login.passwordPlaceholder')}
         />
       </Form.Item>
-
-      <Form.Item
-        name="confirmPassword"
-        label={t('auth.login.confirmPasswordLabel')}
-        dependencies={['newPassword']}
-        rules={[
-          { required: true, message: t('auth.login.newPasswordRequired') },
-          // The complexity rules themselves stay with Zitadel's password policy:
-          // duplicating them here is how the two drift apart.
-          ({ getFieldValue }) => ({
-            validator: (_, value: string) =>
-              !value || value === getFieldValue('newPassword')
-                ? Promise.resolve()
-                : Promise.reject(new Error(t('auth.login.confirmPasswordMismatch'))),
-          }),
-        ]}
-      >
-        <Input.Password size="large" autoComplete="new-password" />
-      </Form.Item>
-
+      <div className={styles.forgotRow}>
+        <Typography.Link href="/login/forgot">{t('auth.login.forgotPassword')}</Typography.Link>
+      </div>
       <Button type="primary" htmlType="submit" block size="large" loading={submitting}>
-        {t('auth.login.changeSubmit')}
+        {t('auth.login.linkSubmit')}
       </Button>
+      <div className={styles.secondaryAction}>
+        <Typography.Link href="/login">{t('auth.login.backToLogin')}</Typography.Link>
+      </div>
     </Form>
   );
 }

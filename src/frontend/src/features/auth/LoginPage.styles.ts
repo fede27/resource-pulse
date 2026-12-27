@@ -87,6 +87,26 @@ export const useStyles = createStyles(({ token, css }) => ({
     margin-block: -${token.marginXS}px ${token.marginLG}px;
     font-size: ${token.fontSize}px;
   `,
+  passwordRules: css`
+    margin-block-start: ${token.marginXXS}px;
+    font-size: ${token.fontSizeSM}px;
+    ul {
+      margin: 0;
+      padding-inline-start: ${token.paddingMD}px;
+    }
+  `,
+  secondaryAction: css`
+    margin-block-start: ${token.margin}px;
+    text-align: center;
+  `,
+  waiting: css`
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: ${token.margin}px;
+    padding-block: ${token.paddingLG}px;
+    color: ${token.colorTextTertiary};
+  `,
   divider: css`
     /* Tightens AntD's default 16px block margin to the mockup's rhythm. */
     margin-block: ${token.marginMD}px;

@@ -39,4 +39,50 @@ public interface IZitadelLoginService
         PendingLoginSession session,
         string newPassword,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Mails a reset link to the account behind this login name, when there is one
+    /// that has a password.
+    /// </summary>
+    /// <remarks>
+    /// Returns nothing on purpose: whether a mail left is exactly what an anonymous
+    /// caller must not learn. Called from the background, never awaited by a request.
+    /// </remarks>
+    Task SendPasswordResetAsync(string loginName, CancellationToken ct = default);
+
+    /// <summary>Sets a new password against the code from the reset mail. Signs nobody in.</summary>
+    Task<ServiceResult<Unit>> ResetPasswordAsync(
+        string userId,
+        string code,
+        string newPassword,
+        CancellationToken ct = default);
+
+    /// <summary>Opens a Google sign-in for this authorization request.</summary>
+    Task<ServiceResult<GoogleSignInStartDto>> StartGoogleSignInAsync(
+        string authRequestId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Turns the intent Google's answer produced into a sign-in: of the linked user,
+    /// of a new one where the provider's options allow it, or — when the address
+    /// already has an unlinked account — into a request for its password.
+    /// </summary>
+    Task<ServiceResult<LoginOutcome>> CompleteGoogleSignInAsync(
+        string authRequestId,
+        string intentId,
+        string intentToken,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Links Google to an existing account once its password is proved, then
+    /// finalises the authorization request.
+    /// </summary>
+    Task<ServiceResult<LoginOutcome>> LinkGoogleAsync(
+        string authRequestId,
+        GoogleLinkCandidate candidate,
+        string password,
+        CancellationToken ct = default);
+
+    /// <summary>The instance's password complexity rules, for the page to display.</summary>
+    Task<ServiceResult<PasswordPolicyDto>> GetPasswordPolicyAsync(CancellationToken ct = default);
 }

@@ -205,6 +205,14 @@ var bootstrap = builder.AddProject<Projects.TimeSloth_DevBootstrap>("zitadel-boo
     // Pointing it at ".../login" produced "/login/login" and a 404.
     .WithEnvironment("Bootstrap__SpaLoginUri", "http://localhost:5173");
 
+// Google sign-in, only for whoever has an OAuth client of their own. Read straight
+// from the AppHost's user secrets, NOT through AddParameter: a parameter without a
+// value makes Aspire prompt and holds the bootstrap — and with it the API and the
+// SPA — until somebody answers.
+foreach (var key in new[] { "ClientId", "ClientSecret" })
+    if (builder.Configuration[$"Google:{key}"] is { Length: > 0 } value)
+        bootstrap.WithEnvironment($"Google__{key}", value);
+
 var api = builder.AddProject<Projects.TimeSloth_Hosting>("api")
     .WithReference(postgres)
     .WaitFor(postgres)

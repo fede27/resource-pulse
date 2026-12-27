@@ -86,6 +86,43 @@ public enum ProblemCode
 
     /// <summary>A team that still has members cannot be deleted. Args: <c>team</c> (name), <c>resources</c> (count).</summary>
     TeamInUse,
+
+    // ── Sign-in (ADR-0031) ──────────────────────────────────────────────────
+
+    /// <summary>The identity provider refused a new password. Args: <c>reason</c>
+    /// ("tooShort" | "tooLong" | "uppercase" | "lowercase" | "number" | "symbol" | "other").</summary>
+    PasswordRejected,
+
+    /// <summary>The reset link cannot be used: expired, already spent, replaced by a newer one,
+    /// or never valid. One code for all of them — which one it was would tell a stranger
+    /// whether the account exists. No args.</summary>
+    PasswordResetLinkInvalid,
+
+    /// <summary>The credentials were refused. One code whether the user is unknown or the password
+    /// wrong: telling them apart is an enumeration oracle. No args.</summary>
+    InvalidCredentials,
+
+    /// <summary>Too many failed attempts locked the account — the one deliberate exception to the
+    /// single sentence above. No args.</summary>
+    AccountLocked,
+
+    /// <summary>The authorization request, or the step in between, is no longer usable: the sign-in
+    /// starts again from the application. No args.</summary>
+    SignInExpired,
+
+    /// <summary>Google sign-in is not configured, or the login policy forbids external providers. No args.</summary>
+    GoogleSignInUnavailable,
+
+    /// <summary>Google did not vouch for the address, so it can neither match nor create an account. No args.</summary>
+    GoogleEmailNotVerified,
+
+    /// <summary>No account matches this Google identity and the provider's options do not let one be
+    /// created. No args.</summary>
+    GoogleAccountUnknown,
+
+    /// <summary>The address already belongs to an account that cannot be linked from here: linking is
+    /// off, the account has no password to prove, or more than one matches. Args: <c>email</c>.</summary>
+    GoogleAccountNotLinkable,
 }
 
 public static class ProblemCodes

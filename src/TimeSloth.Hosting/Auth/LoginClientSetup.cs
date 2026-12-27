@@ -37,6 +37,18 @@ public static class LoginClientSetup
     public static void AddTimeSlothLoginClient(this WebApplicationBuilder builder)
     {
         builder.Services.AddSingleton<PendingLoginSessionCookie>();
+        builder.Services.AddSingleton<PendingGoogleSignInCookie>();
+        builder.Services.AddSingleton<PasswordResetQueue>();
+        builder.Services.AddHostedService<PasswordResetDispatcher>();
+
+        var page = LoginPageSettings.From(
+            builder.Configuration[LoginPageSettings.AppOriginKey],
+            builder.Configuration[LoginPageSettings.GoogleIdpIdKey]);
+        if (page.AppOrigin is null && !builder.Environment.IsDevelopment())
+            throw new InvalidOperationException(
+                $"{LoginPageSettings.AppOriginKey} is required outside Development: it is the address the " +
+                "password-reset mail links to and Google returns to. Set it to the application's origin, e.g. https://app.timesloth.it.");
+        builder.Services.AddSingleton(page);
 
         var rateLimit = builder.Configuration
             .GetSection(LoginRateLimitSettings.SectionName)

@@ -19,15 +19,28 @@ import type {
 
 import type {
   AuthRequestInfoDto,
-  LoginResultDto
+  GoogleSignInStartDto,
+  LoginResultDto,
+  PasswordPolicyDto,
+  SignInOptionsDto
 } from '../schemas';
 
 
 export const getLoginGetAuthRequestResponseMock = (overrideResponse: Partial<Extract<AuthRequestInfoDto, object>> = {}): AuthRequestInfoDto => (faker.helpers.arrayElement([{authRequestId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), loginHint: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {authRequestId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), loginHint: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {authRequestId: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), loginHint: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
 
-export const getLoginLoginResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
+export const getLoginLoginResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
 
-export const getLoginChangePasswordResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
+export const getLoginChangePasswordResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
+
+export const getLoginGetPasswordPolicyResponseMock = (overrideResponse: Partial<Extract<PasswordPolicyDto, object>> = {}): PasswordPolicyDto => (faker.helpers.arrayElement([{minLength: faker.number.int(), requiresUppercase: faker.datatype.boolean(), requiresLowercase: faker.datatype.boolean(), requiresNumber: faker.datatype.boolean(), requiresSymbol: faker.datatype.boolean(), ...overrideResponse}, {minLength: faker.number.int(), requiresUppercase: faker.datatype.boolean(), requiresLowercase: faker.datatype.boolean(), requiresNumber: faker.datatype.boolean(), requiresSymbol: faker.datatype.boolean(), ...overrideResponse}, {minLength: faker.number.int(), requiresUppercase: faker.datatype.boolean(), requiresLowercase: faker.datatype.boolean(), requiresNumber: faker.datatype.boolean(), requiresSymbol: faker.datatype.boolean(), ...overrideResponse}]))
+
+export const getLoginGetSignInOptionsResponseMock = (overrideResponse: Partial<Extract<SignInOptionsDto, object>> = {}): SignInOptionsDto => (faker.helpers.arrayElement([{google: faker.datatype.boolean(), ...overrideResponse}, {google: faker.datatype.boolean(), ...overrideResponse}, {google: faker.datatype.boolean(), ...overrideResponse}]))
+
+export const getLoginStartGoogleResponseMock = (overrideResponse: Partial<Extract<GoogleSignInStartDto, object>> = {}): GoogleSignInStartDto => (faker.helpers.arrayElement([{authUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), ...overrideResponse}, {authUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), ...overrideResponse}, {authUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), ...overrideResponse}]))
+
+export const getLoginCompleteGoogleResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
+
+export const getLoginLinkGoogleResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
 
 
 export const getLoginGetAuthRequestMockHandler = (overrideResponse?: AuthRequestInfoDto | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AuthRequestInfoDto> | AuthRequestInfoDto), options?: RequestHandlerOptions) => {
@@ -65,8 +78,95 @@ export const getLoginChangePasswordMockHandler = (overrideResponse?: LoginResult
       })
   }, options)
 }
+
+export const getLoginForgotPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/password-forgot', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 202
+      })
+  }, options)
+}
+
+export const getLoginResetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/password-reset', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getLoginGetPasswordPolicyMockHandler = (overrideResponse?: PasswordPolicyDto | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<PasswordPolicyDto> | PasswordPolicyDto), options?: RequestHandlerOptions) => {
+  return http.get('*/api/auth/password-policy', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginGetPasswordPolicyResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLoginGetSignInOptionsMockHandler = (overrideResponse?: SignInOptionsDto | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SignInOptionsDto> | SignInOptionsDto), options?: RequestHandlerOptions) => {
+  return http.get('*/api/auth/sign-in-options', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginGetSignInOptionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLoginStartGoogleMockHandler = (overrideResponse?: GoogleSignInStartDto | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<GoogleSignInStartDto> | GoogleSignInStartDto), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/google/start', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginStartGoogleResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLoginCompleteGoogleMockHandler = (overrideResponse?: LoginResultDto | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<LoginResultDto> | LoginResultDto), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/google/complete', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginCompleteGoogleResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLoginLinkGoogleMockHandler = (overrideResponse?: LoginResultDto | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<LoginResultDto> | LoginResultDto), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/google/link', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginLinkGoogleResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getLoginMock = () => [
   getLoginGetAuthRequestMockHandler(),
   getLoginLoginMockHandler(),
-  getLoginChangePasswordMockHandler()
+  getLoginChangePasswordMockHandler(),
+  getLoginForgotPasswordMockHandler(),
+  getLoginResetPasswordMockHandler(),
+  getLoginGetPasswordPolicyMockHandler(),
+  getLoginGetSignInOptionsMockHandler(),
+  getLoginStartGoogleMockHandler(),
+  getLoginCompleteGoogleMockHandler(),
+  getLoginLinkGoogleMockHandler()
 ]

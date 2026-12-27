@@ -1,8 +1,10 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
 import { AuthCallbackPage } from '@/auth/AuthCallbackPage';
 import { LOGIN_PATH } from '@/auth/routes';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { LoginHelpPage } from '@/features/auth/LoginHelpPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { HomePage } from '@/app/routes/index';
 import { PeopleRoutePage } from '@/app/routes/people/index';
@@ -82,7 +84,21 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
-// Honest dead end for "forgot your password?" until the reset flow ships.
+// Self-service password reset: ask for the mail, then set the password from its
+// link. The reset path is also written in the API (the mail's URL template).
+const loginForgotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: `${LOGIN_PATH}/forgot`,
+  component: ForgotPasswordPage,
+});
+
+const loginResetRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: `${LOGIN_PATH}/reset`,
+  component: ResetPasswordPage,
+});
+
+// For whoever self-service cannot help: no account, or no access to the mailbox.
 const loginHelpRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: `${LOGIN_PATH}/help`,
@@ -100,6 +116,8 @@ const routeTree = rootRoute.addChildren([
   ]),
   authCallbackRoute,
   loginRoute,
+  loginForgotRoute,
+  loginResetRoute,
   loginHelpRoute,
 ]);
 

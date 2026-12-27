@@ -1,13 +1,53 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isAxiosError } from 'axios';
 
-import { loginChangePassword, loginLogin } from '@/api/generated/login/login';
-import { LoginStep } from '@/api/generated/schemas';
-import type { ProblemDetails } from '@/api/client';
+import {
+  loginChangePassword,
+  loginCompleteGoogle,
+  loginLinkGoogle,
+  loginLogin,
+  loginStartGoogle,
+} from '@/api/generated/login/login';
+import { LoginStep, ProblemCode } from '@/api/generated/schemas';
+import type { LoginResultDto } from '@/api/generated/schemas';
+import { problemOf } from '@/lib/problems';
+import { loginErrorMessage } from './loginError';
 
-/** What the page is currently asking for. Mirrors the backend's `LoginStep`. */
-export type LoginPhase = 'credentials' | 'passwordChange' | 'additionalFactor';
+/**
+ * What the page is currently asking for. Mirrors the backend's `LoginStep`, plus
+ * two states only the page has: back from Google and waiting for the verdict, and
+ * a sign-in that cannot be completed any more and has to start over.
+ */
+export type LoginPhase =
+  | 'credentials'
+  | 'passwordChange'
+  | 'additionalFactor'
+  | 'googleReturn'
+  | 'googleLink'
+  | 'expired';
+
+/** How the browser came back from Google. */
+export type GoogleReturn =
+  | { outcome: 'success'; intentId: string; intentToken: string }
+  | { outcome: 'cancelled' | 'failed' };
+
+/**
+ * Reads the return trip off the query string, or null when this is not one.
+ *
+ * `provider` is ours, put there when the trip started; `id`, `token` and `error`
+ * are what Zitadel appends.
+ */
+export function readGoogleReturn(search: string): GoogleReturn | null {
+  const params = new URLSearchParams(search);
+  if (params.get('provider') !== 'google') return null;
+
+  const intentId = params.get('id');
+  const intentToken = params.get('token');
+  if (!params.get('error') && intentId && intentToken) {
+    return { outcome: 'success', intentId, intentToken };
+  }
+  return { outcome: params.get('error') === 'access_denied' ? 'cancelled' : 'failed' };
+}
 
 /**
  * The one place the application leaves the SPA.
@@ -29,6 +69,8 @@ export type LoginState = {
   submitting: boolean;
   /** True from the moment a callback URL is in hand: the page is on its way out. */
   redirecting: boolean;
+  /** The address to link, in the `googleLink` phase. */
+  email: string | null;
 };
 
 /**
@@ -39,17 +81,23 @@ export type LoginState = {
  * redirect back to `/auth/callback?code=…`. From there the ordinary PKCE flow
  * takes over untouched — which is precisely why nothing downstream had to change.
  */
-export function useLogin(authRequestId: string | null) {
+export function useLogin(authRequestId: string | null, googleReturn: GoogleReturn | null = null) {
   const { t } = useTranslation();
-  const [state, setState] = useState<LoginState>({
-    phase: 'credentials',
-    error: null,
+  const [state, setState] = useState<LoginState>(() => ({
+    phase: googleReturn?.outcome === 'success' ? 'googleReturn' : 'credentials',
+    error:
+      googleReturn?.outcome === 'cancelled'
+        ? t('auth.login.googleCancelled')
+        : googleReturn?.outcome === 'failed'
+          ? t('auth.login.googleFailed')
+          : null,
     submitting: false,
     redirecting: false,
-  });
+    email: null,
+  }));
 
   const apply = useCallback(
-    (step: LoginStep, callbackUrl: string | null | undefined) => {
+    ({ step, callbackUrl, email }: LoginResultDto) => {
       if (step === LoginStep.Completed && callbackUrl) {
         setState((s) => ({ ...s, submitting: false, error: null, redirecting: true }));
         navigation.go(callbackUrl);
@@ -60,12 +108,15 @@ export function useLogin(authRequestId: string | null) {
         ...s,
         submitting: false,
         error: null,
+        email: email ?? null,
         phase:
           step === LoginStep.PasswordChangeRequired
             ? 'passwordChange'
             : step === LoginStep.AdditionalFactorRequired
               ? 'additionalFactor'
-              : s.phase,
+              : step === LoginStep.GoogleLinkRequired
+                ? 'googleLink'
+                : s.phase,
       }));
     },
     [],
@@ -73,58 +124,93 @@ export function useLogin(authRequestId: string | null) {
 
   const fail = useCallback(
     (e: unknown) => {
-      setState((s) => ({ ...s, submitting: false, error: messageFor(e) ?? t('auth.login.genericError') }));
+      const expired = problemOf(e)?.code === ProblemCode.SignInExpired;
+      setState((s) => ({
+        ...s,
+        submitting: false,
+        error: loginErrorMessage(t, e),
+        // Expired: no form on this page can succeed any more. Any other refusal of
+        // the return from Google leaves the password as the way in.
+        phase: expired ? 'expired' : s.phase === 'googleReturn' ? 'credentials' : s.phase,
+      }));
     },
     [t],
   );
 
-  const submitCredentials = useCallback(
-    async (loginName: string, password: string) => {
-      if (!authRequestId) return;
+  const run = useCallback(
+    async (step: () => Promise<LoginResultDto>) => {
       setState((s) => ({ ...s, submitting: true, error: null }));
-
       try {
-        const result = await loginLogin({ authRequestId, loginName, password });
-        apply(result.step, result.callbackUrl);
+        apply(await step());
       } catch (e) {
         fail(e);
       }
     },
-    [authRequestId, apply, fail],
+    [apply, fail],
+  );
+
+  const submitCredentials = useCallback(
+    async (loginName: string, password: string) => {
+      if (authRequestId) await run(() => loginLogin({ authRequestId, loginName, password }));
+    },
+    [authRequestId, run],
   );
 
   const submitNewPassword = useCallback(
     async (newPassword: string) => {
-      if (!authRequestId) return;
-      setState((s) => ({ ...s, submitting: true, error: null }));
-
-      try {
-        const result = await loginChangePassword({ authRequestId, newPassword });
-        apply(result.step, result.callbackUrl);
-      } catch (e) {
-        fail(e);
-      }
+      if (authRequestId) await run(() => loginChangePassword({ authRequestId, newPassword }));
     },
-    [authRequestId, apply, fail],
+    [authRequestId, run],
   );
 
-  return { ...state, submitCredentials, submitNewPassword };
-}
+  const linkGoogle = useCallback(
+    async (password: string) => {
+      if (authRequestId) await run(() => loginLinkGoogle({ authRequestId, password }));
+    },
+    [authRequestId, run],
+  );
 
-/**
- * The server's own sentence, when it has one.
- *
- * `useApiError` is the app-wide funnel, but it raises an AntD `message` toast —
- * wrong here: the mockup puts the failure inside the card, where the eye already
- * is, and a sign-in error is about the form rather than about the app.
- */
-function messageFor(e: unknown): string | null {
-  if (!isAxiosError(e)) return null;
+  const startGoogle = useCallback(async () => {
+    if (!authRequestId) return;
+    setState((s) => ({ ...s, submitting: true, error: null }));
+    try {
+      const { authUrl } = await loginStartGoogle({ authRequestId });
+      if (authUrl) navigation.go(authUrl);
+    } catch (e) {
+      fail(e);
+    }
+  }, [authRequestId, fail]);
 
-  const data = e.response?.data as ProblemDetails | undefined;
-  const firstFieldError = Object.values(data?.errors ?? {})
-    .flat()
-    .find((m): m is string => typeof m === 'string' && m.length > 0);
+  // The browser's Back from Google may restore this page exactly as it was left,
+  // spinner included.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setState((s) => ({ ...s, submitting: false, redirecting: false }));
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => window.removeEventListener('pageshow', onShow);
+  }, []);
 
-  return firstFieldError ?? data?.detail ?? null;
+  // Once per arrival. The ref outlives StrictMode's double effect, which would
+  // otherwise present the same single-use intent twice.
+  const returnHandled = useRef(false);
+  useEffect(() => {
+    if (!googleReturn || !authRequestId || returnHandled.current) return;
+    returnHandled.current = true;
+
+    // The token proves a Google sign-in: it does not stay in the address bar or in
+    // the history. A reload then shows the ordinary form.
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}?authRequest=${encodeURIComponent(authRequestId)}`,
+    );
+
+    if (googleReturn.outcome === 'success') {
+      const { intentId, intentToken } = googleReturn;
+      loginCompleteGoogle({ authRequestId, intentId, intentToken }).then(apply, fail);
+    }
+  }, [googleReturn, authRequestId, apply, fail]);
+
+  return { ...state, submitCredentials, submitNewPassword, startGoogle, linkGoogle };
 }

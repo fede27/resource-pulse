@@ -11,4 +11,6 @@ export interface LoginResultDto {
   step: LoginStep;
   /** @nullable */
   callbackUrl?: string | null;
+  /** @nullable */
+  email?: string | null;
 }

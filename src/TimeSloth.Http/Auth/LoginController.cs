@@ -15,7 +15,7 @@ namespace TimeSloth.Http.Auth;
 /// <b>The only anonymous surface in the application</b>, and it exists for one
 /// reason: driving Zitadel's Session API requires a credential with the
 /// <c>IAM_LOGIN_CLIENT</c> role, which can finalise an authorization request for
-/// any user. That credential cannot live in a browser, so these three endpoints
+/// any user. That credential cannot live in a browser, so these endpoints
 /// stand between the page and Zitadel.
 /// </para>
 /// <para>
@@ -36,7 +36,10 @@ namespace TimeSloth.Http.Auth;
 [EnableRateLimiting(LoginRateLimiting.PolicyName)]
 public sealed class LoginController(
     IZitadelLoginService service,
-    PendingLoginSessionCookie sessionCookie) : ControllerFoundation
+    PasswordResetQueue passwordResets,
+    LoginPageSettings page,
+    PendingLoginSessionCookie sessionCookie,
+    PendingGoogleSignInCookie googleCookie) : ControllerFoundation
 {
     /// <summary>
     /// Confirms the authorization request the page was handed, and returns the
@@ -76,18 +79,115 @@ public sealed class LoginController(
     {
         var pending = sessionCookie.Read(Request);
 
-        // `Problem(...)` already IS the result. Wrapping it in `Conflict(...)`
-        // serializes the ObjectResult itself — `{"value":{…},"formatters":[],…}` —
-        // and the client, which reads ProblemDetails, finds no `detail` to show.
-        if (pending is null)
-            return Problem(
-                "The sign-in has expired. Start again.",
-                statusCode: StatusCodes.Status409Conflict,
-                title: "Conflict");
+        if (pending is null) return SignInExpired();
 
         var result = await service.ChangePasswordAsync(dto.AuthRequestId, pending, dto.NewPassword, ct);
         return Respond(result);
     }
+
+    /// <summary>Asks for a password-reset mail.</summary>
+    /// <remarks>
+    /// Always 202, whether the account exists, does not, or has no password. The
+    /// request is only queued here — nothing has been looked up when the answer
+    /// leaves, so there is nothing in its content or its timing to read.
+    /// </remarks>
+    [HttpPost("password-forgot")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    public IActionResult ForgotPassword([FromBody] ForgotPasswordRequestDto dto)
+    {
+        // A full queue is dropped in silence for the same reason.
+        passwordResets.TryEnqueue(dto.LoginName.Trim());
+        return Accepted();
+    }
+
+    /// <summary>Sets a new password with the code from the reset mail. Signs nobody in.</summary>
+    [HttpPost("password-reset")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResetPasswordAsync(
+        [FromBody] ResetPasswordRequestDto dto,
+        CancellationToken ct) =>
+        FromResult(await service.ResetPasswordAsync(dto.UserId, dto.Code, dto.NewPassword, ct));
+
+    /// <summary>The password rules to show next to a new-password field.</summary>
+    [HttpGet("password-policy")]
+    [ProducesResponseType<PasswordPolicyDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPasswordPolicyAsync(CancellationToken ct) =>
+        FromResult(await service.GetPasswordPolicyAsync(ct));
+
+    /// <summary>Which ways in the page should offer. Configuration only: asks nobody.</summary>
+    [HttpGet("sign-in-options")]
+    [ProducesResponseType<SignInOptionsDto>(StatusCodes.Status200OK)]
+    public IActionResult GetSignInOptions() => Ok(new SignInOptionsDto { Google = page.IsGoogleEnabled });
+
+    /// <summary>Opens a Google sign-in and returns the address to send the browser to.</summary>
+    [HttpPost("google/start")]
+    [ProducesResponseType<GoogleSignInStartDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> StartGoogleAsync(
+        [FromBody] StartGoogleSignInRequestDto dto,
+        CancellationToken ct)
+    {
+        var result = await service.StartGoogleSignInAsync(dto.AuthRequestId, ct);
+        if (result.IsSuccess)
+            googleCookie.Write(Response, new PendingGoogleSignIn { AuthRequestId = dto.AuthRequestId });
+
+        return FromResult(result);
+    }
+
+    /// <summary>Completes a Google sign-in with what came back on the return address.</summary>
+    /// <remarks>
+    /// Only for the browser that started it, and only for the authorization request it
+    /// started from: the cookie is what makes somebody else's finished intent, pasted
+    /// into a link, worthless.
+    /// </remarks>
+    [HttpPost("google/complete")]
+    [ProducesResponseType<LoginResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CompleteGoogleAsync(
+        [FromBody] CompleteGoogleSignInRequestDto dto,
+        CancellationToken ct)
+    {
+        if (googleCookie.Read(Request)?.AuthRequestId != dto.AuthRequestId) return SignInExpired();
+
+        var result = await service.CompleteGoogleSignInAsync(dto.AuthRequestId, dto.IntentId, dto.IntentToken, ct);
+
+        if (result.IsSuccess && result.Value.GoogleLink is { } link)
+        {
+            googleCookie.Write(Response, new PendingGoogleSignIn { AuthRequestId = dto.AuthRequestId, Link = link });
+            return Ok(result.Value.Result);
+        }
+
+        return Respond(result);
+    }
+
+    /// <summary>Links Google to the existing account whose password is proved here, then completes the sign-in.</summary>
+    /// <remarks>
+    /// Which account, and which Google identity, come from the cookie the previous step
+    /// wrote — never from the body, or the caller would choose whose account to open.
+    /// </remarks>
+    [HttpPost("google/link")]
+    [ProducesResponseType<LoginResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> LinkGoogleAsync(
+        [FromBody] LinkGoogleRequestDto dto,
+        CancellationToken ct)
+    {
+        if (googleCookie.Read(Request) is not { Link: { } link } pending || pending.AuthRequestId != dto.AuthRequestId)
+            return SignInExpired();
+
+        return Respond(await service.LinkGoogleAsync(dto.AuthRequestId, link, dto.Password, ct));
+    }
+
+    private IActionResult SignInExpired() => FromResult(ServiceResult<LoginResultDto>.Failure(ServiceError.Conflict(
+        ProblemCode.SignInExpired,
+        "The sign-in has expired. Start again from the application.",
+        new Dictionary<string, object?>())));
 
     /// <summary>
     /// Splits the outcome: the public half goes on the wire, the session half goes
@@ -103,6 +203,7 @@ public sealed class LoginController(
         // Nothing further to authorise once the callback URL is out: the cookie
         // would only be a credential left lying around.
         else sessionCookie.Clear(Response);
+        googleCookie.Clear(Response);
 
         return Ok(outcome.Result);
     }

@@ -342,6 +342,85 @@ public sealed class ZitadelManagementClient(HttpClient http, string personalAcce
         return createdId;
     }
 
+    /// <summary>
+    /// The identity provider with exactly this name at instance level, or <c>null</c>.
+    /// </summary>
+    /// <remarks>
+    /// Two with the same name are refused rather than picked from: Zitadel allows it,
+    /// and choosing one would publish an id that works or not by chance.
+    /// </remarks>
+    public async Task<IdentityProviderInfo?> FindIdentityProviderAsync(string name, CancellationToken ct)
+    {
+        var search = await SendAsync(
+            Request(HttpMethod.Post, "/admin/v1/idps/templates/_search", new
+            {
+                queries = new object[] { new { idpNameQuery = new { name, method = "TEXT_QUERY_METHOD_EQUALS" } } }
+            }), ct);
+
+        if (search["result"] is not JsonArray found || found.Count == 0) return null;
+        if (found.Count > 1)
+            throw new InvalidOperationException(
+                $"Zitadel has {found.Count} identity providers named '{name}'. Delete the extra ones and run again.");
+
+        // protobuf JSON omits what is false or unset.
+        var options = found[0]!["config"]?["options"];
+        bool Is(string option) => options?[option]?.GetValue<bool>() == true;
+
+        return new IdentityProviderInfo(
+            found[0]!["id"]!.GetValue<string>(),
+            found[0]!["state"]?.GetValue<string>() == "IDP_STATE_ACTIVE",
+            Is("isCreationAllowed"),
+            Is("isAutoCreation"),
+            Is("isLinkingAllowed"),
+            options?["autoLinking"]?.GetValue<string>() ?? "AUTO_LINKING_OPTION_UNSPECIFIED");
+    }
+
+    /// <summary>
+    /// Ensures the Google provider exists at instance level and that the login policy
+    /// lets it be used. Development only: a deployed instance's provider is configured
+    /// by hand on the console, and only looked up.
+    /// </summary>
+    /// <remarks>
+    /// The options mirror production: creation and linking allowed, automatic linking
+    /// off. Our login page never links by address alone (ADR-0031), so a dev instance
+    /// that did would only hide the difference.
+    /// </remarks>
+    public async Task<string> EnsureGoogleIdpAsync(string clientId, string clientSecret, CancellationToken ct)
+    {
+        var id = (await FindIdentityProviderAsync(GoogleProviderName, ct))?.Id;
+
+        if (id is null)
+        {
+            var created = await SendAsync(
+                Request(HttpMethod.Post, "/admin/v1/idps/google", new
+                {
+                    name = GoogleProviderName,
+                    clientId,
+                    clientSecret,
+                    scopes = new[] { "openid", "profile", "email" },
+                    providerOptions = new
+                    {
+                        isLinkingAllowed = true,
+                        isCreationAllowed = true,
+                        isAutoCreation = true,
+                        isAutoUpdate = false
+                    }
+                }), ct);
+            id = created["id"]!.GetValue<string>();
+        }
+
+        // Already in the policy is the steady state, and Zitadel answers it with a 409.
+        await SendTolerantAsync(
+            Request(HttpMethod.Post, "/admin/v1/policies/login/idps", new { idpId = id }),
+            tolerated: "INSTANCE-2B0ps",
+            ct);
+
+        return id;
+    }
+
+    /// <summary>The provider's name, the same in every environment: it is how it is found.</summary>
+    public const string GoogleProviderName = "Google";
+
     public Task<string> EnsureApiApplicationAsync(string projectId, string name, CancellationToken ct) =>
         EnsureApplicationAsync(projectId, name, "api", new
         {
@@ -393,3 +472,12 @@ public sealed class ZitadelManagementClient(HttpClient http, string personalAcce
         return clientId is null ? null : (app["id"]!.GetValue<string>(), clientId);
     }
 }
+
+/// <summary>An identity provider as the provisioning needs to see it: its id and the options our login page honours.</summary>
+public sealed record IdentityProviderInfo(
+    string Id,
+    bool IsActive,
+    bool IsCreationAllowed,
+    bool IsAutoCreation,
+    bool IsLinkingAllowed,
+    string AutoLinking);

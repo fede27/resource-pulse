@@ -33,11 +33,16 @@ export const en: Loose<typeof it> = {
       submitting: 'Signing in…',
       ssoDivider: 'or continue with',
       ssoGoogle: 'Continue with Google',
-      ssoMicrosoft: 'Continue with Microsoft',
-      ssoComingSoon: 'Coming soon',
+      googleCompleting: 'Completing the Google sign-in…',
+      googleCancelled: 'Google sign-in cancelled. Try again, or use your email and password.',
+      googleFailed: 'The Google sign-in did not succeed. Try again, or use your email and password.',
+      linkTitle: 'You already have an account',
+      linkSubtitle: 'To use Google with {{email}}, enter the password of this account once.',
+      linkSubmit: 'Link Google and sign in',
+      expiredTitle: 'Sign-in expired',
+      startAgain: 'Start again',
       noAccount: 'No account yet?',
       contactAdmin: 'Contact your administrator',
-      invalidCredentials: 'Incorrect email or password.',
       genericError: 'The sign-in could not be completed. Try again.',
       redirecting: 'Signed in. Redirecting…',
       changeTitle: 'Update your password',
@@ -51,10 +56,38 @@ export const en: Loose<typeof it> = {
       additionalFactorTitle: 'Another factor is required',
       additionalFactorBody:
         'Your account uses a passkey or a verification code, which this page does not handle yet. Finish signing in on the Zitadel page.',
-      forgotTitle: 'Password recovery',
-      forgotBody:
-        'Self-service password recovery is not available yet. Ask an administrator to reset it.',
       backToLogin: 'Back to sign-in',
+    },
+    password: {
+      rulesTitle: 'The password must have:',
+      ruleLength: 'at least {{min}} characters',
+      ruleUppercase: 'an unaccented uppercase letter (A–Z)',
+      ruleLowercase: 'an unaccented lowercase letter (a–z)',
+      ruleNumber: 'a number (0–9)',
+      ruleSymbol: 'a symbol, for example ! ? - _',
+    },
+    forgot: {
+      title: 'Recover your password',
+      subtitle: 'We will email you a link to choose a new one.',
+      loginNameHint: 'The same one you sign in with.',
+      submit: 'Send me the link',
+      sentTitle: 'Check your mail',
+      sentBody:
+        'If the user exists, we have emailed a link to choose a new password. If it does not arrive within a few minutes, check your spam folder. If you usually sign in with Google, you have no password to recover.',
+      noMailAccess: 'No access to your mailbox?',
+    },
+    reset: {
+      title: 'Choose a new password',
+      subtitle: 'Once it is saved, sign in with the new password.',
+      submit: 'Save the password',
+      doneTitle: 'Password updated',
+      doneBody: 'You can now sign in with the new password.',
+      deadLinkTitle: 'This link is no longer valid',
+      requestNew: 'Request a new link',
+    },
+    help: {
+      title: 'Contact your administrator',
+      body: 'Accounts are created by whoever administers TimeSloth in your company. Write to them if you have no account yet, or if you no longer have access to the mailbox you are registered with.',
     },
   },
   access: {
@@ -1352,6 +1385,13 @@ export const en: Loose<typeof it> = {
     inUseDemands: 'demands: {{n}}',
     inUseCoverages: 'coverages: {{n}}',
     inUseConstraints: 'external constraints: {{n}}',
+    passwordTooShort: 'it is too short',
+    passwordTooLong: 'it is too long: the maximum is 72 characters, fewer with accents or emoji',
+    passwordUppercase: 'it needs an unaccented uppercase letter (A–Z)',
+    passwordLowercase: 'it needs an unaccented lowercase letter (a–z)',
+    passwordNumber: 'it needs a number (0–9)',
+    passwordSymbol: 'it needs a symbol, for example ! ? - _',
+    passwordOther: 'it does not meet the security rules',
     codes: {
       'hard-requires-commitment':
         'A coverage can become Hard only on a project committed as {{required}}. This project is «{{level}}»: raise the commitment from the project ⋮ menu and try again.',
@@ -1376,6 +1416,23 @@ export const en: Loose<typeof it> = {
       'role-in-use':
         'Role «{{role}}» is still held by {{resources}} people and {{demands}} demands: reassign them before deleting it.',
       'team-in-use': 'Team «{{team}}» still has {{resources}} people: move them before deleting it.',
+      'password-rejected': 'The password was not accepted: {{why}}. Choose another one.',
+      'password-reset-link-invalid':
+        'The password-reset link has expired, has already been used or was replaced by a newer one. Request a new one.',
+      'invalid-credentials':
+        'Incorrect email or password.',
+      'account-locked':
+        'The account is locked after too many failed attempts. Try again later, or contact your administrator.',
+      'sign-in-expired':
+        'This sign-in has expired or has already been used. Start again.',
+      'google-sign-in-unavailable':
+        'Google sign-in is not available right now. Use your email and password.',
+      'google-email-not-verified':
+        'Google has not verified the email address of this account, so it cannot be used to sign in.',
+      'google-account-unknown':
+        'No TimeSloth account matches this Google account. Ask your administrator to create it.',
+      'google-account-not-linkable':
+        'An account with {{email}} already exists, but it cannot be linked to Google from here. Sign in the way you usually do, or contact your administrator.',
     },
   },
 };

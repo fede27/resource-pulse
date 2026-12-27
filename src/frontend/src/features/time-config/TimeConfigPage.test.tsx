@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { screen } from '@testing-library/react';
+import dayjs from 'dayjs';
 import { renderWithProviders } from '@/test/render';
 import { server } from '@/test/msw/server';
 import { getBusinessCalendarsGetAllMockHandler } from '@/api/generated/business-calendars/business-calendars.msw';
@@ -28,10 +29,13 @@ const calendar: BusinessCalendarReadDto = {
   ],
 };
 
+// Today, not a literal date: the page splits upcoming from past against the real
+// clock, and a hard-coded Christmas turns this test red on 27 December.
+const today = dayjs().format('YYYY-MM-DD');
 const closure: CompanyClosureReadDto = {
   id: 'cl1',
-  dateFrom: '2026-12-24',
-  dateTo: '2026-12-26',
+  dateFrom: today,
+  dateTo: today,
   reason: 'Natale',
 };
 

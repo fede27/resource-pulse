@@ -27,10 +27,18 @@ import type {
 import type {
   AuthRequestInfoDto,
   ChangePasswordRequestDto,
+  CompleteGoogleSignInRequestDto,
+  ForgotPasswordRequestDto,
+  GoogleSignInStartDto,
   HttpValidationProblemDetails,
+  LinkGoogleRequestDto,
   LoginRequestDto,
   LoginResultDto,
+  PasswordPolicyDto,
   ProblemDetails,
+  ResetPasswordRequestDto,
+  SignInOptionsDto,
+  StartGoogleSignInRequestDto,
   ValidationProblemDetails
 } from '../schemas';
 
@@ -241,4 +249,461 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getLoginChangePasswordMutationOptions(options), queryClient);
+    }
+    export const loginForgotPassword = (
+    forgotPasswordRequestDto?: BodyType<ForgotPasswordRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<void>(
+      {url: `/api/auth/password-forgot`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: forgotPasswordRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginForgotPasswordMutationOptions = <TError = ErrorType<ValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginForgotPassword>>, TError,{data?: BodyType<ForgotPasswordRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginForgotPassword>>, TError,{data?: BodyType<ForgotPasswordRequestDto>}, TContext> => {
+
+const mutationKey = ['loginForgotPassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginForgotPassword>>, {data?: BodyType<ForgotPasswordRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginForgotPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginForgotPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof loginForgotPassword>>>
+    export type LoginForgotPasswordMutationBody = BodyType<ForgotPasswordRequestDto> | undefined
+    export type LoginForgotPasswordMutationError = ErrorType<ValidationProblemDetails>
+
+    export const useLoginForgotPassword = <TError = ErrorType<ValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginForgotPassword>>, TError,{data?: BodyType<ForgotPasswordRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginForgotPassword>>,
+        TError,
+        {data?: BodyType<ForgotPasswordRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginForgotPasswordMutationOptions(options), queryClient);
+    }
+    export const loginResetPassword = (
+    resetPasswordRequestDto?: BodyType<ResetPasswordRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<void>(
+      {url: `/api/auth/password-reset`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: resetPasswordRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginResetPasswordMutationOptions = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginResetPassword>>, TError,{data?: BodyType<ResetPasswordRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginResetPassword>>, TError,{data?: BodyType<ResetPasswordRequestDto>}, TContext> => {
+
+const mutationKey = ['loginResetPassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginResetPassword>>, {data?: BodyType<ResetPasswordRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginResetPassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginResetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof loginResetPassword>>>
+    export type LoginResetPasswordMutationBody = BodyType<ResetPasswordRequestDto> | undefined
+    export type LoginResetPasswordMutationError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>
+
+    export const useLoginResetPassword = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginResetPassword>>, TError,{data?: BodyType<ResetPasswordRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginResetPassword>>,
+        TError,
+        {data?: BodyType<ResetPasswordRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginResetPasswordMutationOptions(options), queryClient);
+    }
+    export const loginGetPasswordPolicy = (
+
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<PasswordPolicyDto>(
+      {url: `/api/auth/password-policy`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getLoginGetPasswordPolicyQueryKey = () => {
+    return [
+    `/api/auth/password-policy`
+    ] as const;
+    }
+
+
+export const getLoginGetPasswordPolicyQueryOptions = <TData = Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLoginGetPasswordPolicyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof loginGetPasswordPolicy>>> = ({ signal }) => loginGetPasswordPolicy(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LoginGetPasswordPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof loginGetPasswordPolicy>>>
+export type LoginGetPasswordPolicyQueryError = ErrorType<unknown>
+
+
+export function useLoginGetPasswordPolicy<TData = Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof loginGetPasswordPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof loginGetPasswordPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLoginGetPasswordPolicy<TData = Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof loginGetPasswordPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof loginGetPasswordPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLoginGetPasswordPolicy<TData = Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useLoginGetPasswordPolicy<TData = Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetPasswordPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLoginGetPasswordPolicyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+export const loginGetSignInOptions = (
+
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<SignInOptionsDto>(
+      {url: `/api/auth/sign-in-options`, method: 'GET', signal
+    },
+      options);
+    }
+
+
+
+
+export const getLoginGetSignInOptionsQueryKey = () => {
+    return [
+    `/api/auth/sign-in-options`
+    ] as const;
+    }
+
+
+export const getLoginGetSignInOptionsQueryOptions = <TData = Awaited<ReturnType<typeof loginGetSignInOptions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetSignInOptions>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getLoginGetSignInOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof loginGetSignInOptions>>> = ({ signal }) => loginGetSignInOptions(requestOptions, signal);
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof loginGetSignInOptions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type LoginGetSignInOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof loginGetSignInOptions>>>
+export type LoginGetSignInOptionsQueryError = ErrorType<unknown>
+
+
+export function useLoginGetSignInOptions<TData = Awaited<ReturnType<typeof loginGetSignInOptions>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetSignInOptions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof loginGetSignInOptions>>,
+          TError,
+          Awaited<ReturnType<typeof loginGetSignInOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLoginGetSignInOptions<TData = Awaited<ReturnType<typeof loginGetSignInOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetSignInOptions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof loginGetSignInOptions>>,
+          TError,
+          Awaited<ReturnType<typeof loginGetSignInOptions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useLoginGetSignInOptions<TData = Awaited<ReturnType<typeof loginGetSignInOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetSignInOptions>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useLoginGetSignInOptions<TData = Awaited<ReturnType<typeof loginGetSignInOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof loginGetSignInOptions>>, TError, TData>>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getLoginGetSignInOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+export const loginStartGoogle = (
+    startGoogleSignInRequestDto?: BodyType<StartGoogleSignInRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<GoogleSignInStartDto>(
+      {url: `/api/auth/google/start`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: startGoogleSignInRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginStartGoogleMutationOptions = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginStartGoogle>>, TError,{data?: BodyType<StartGoogleSignInRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginStartGoogle>>, TError,{data?: BodyType<StartGoogleSignInRequestDto>}, TContext> => {
+
+const mutationKey = ['loginStartGoogle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginStartGoogle>>, {data?: BodyType<StartGoogleSignInRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginStartGoogle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginStartGoogleMutationResult = NonNullable<Awaited<ReturnType<typeof loginStartGoogle>>>
+    export type LoginStartGoogleMutationBody = BodyType<StartGoogleSignInRequestDto> | undefined
+    export type LoginStartGoogleMutationError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>
+
+    export const useLoginStartGoogle = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginStartGoogle>>, TError,{data?: BodyType<StartGoogleSignInRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginStartGoogle>>,
+        TError,
+        {data?: BodyType<StartGoogleSignInRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginStartGoogleMutationOptions(options), queryClient);
+    }
+    export const loginCompleteGoogle = (
+    completeGoogleSignInRequestDto?: BodyType<CompleteGoogleSignInRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<LoginResultDto>(
+      {url: `/api/auth/google/complete`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: completeGoogleSignInRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginCompleteGoogleMutationOptions = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginCompleteGoogle>>, TError,{data?: BodyType<CompleteGoogleSignInRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginCompleteGoogle>>, TError,{data?: BodyType<CompleteGoogleSignInRequestDto>}, TContext> => {
+
+const mutationKey = ['loginCompleteGoogle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginCompleteGoogle>>, {data?: BodyType<CompleteGoogleSignInRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginCompleteGoogle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginCompleteGoogleMutationResult = NonNullable<Awaited<ReturnType<typeof loginCompleteGoogle>>>
+    export type LoginCompleteGoogleMutationBody = BodyType<CompleteGoogleSignInRequestDto> | undefined
+    export type LoginCompleteGoogleMutationError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>
+
+    export const useLoginCompleteGoogle = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginCompleteGoogle>>, TError,{data?: BodyType<CompleteGoogleSignInRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginCompleteGoogle>>,
+        TError,
+        {data?: BodyType<CompleteGoogleSignInRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginCompleteGoogleMutationOptions(options), queryClient);
+    }
+    export const loginLinkGoogle = (
+    linkGoogleRequestDto?: BodyType<LinkGoogleRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<LoginResultDto>(
+      {url: `/api/auth/google/link`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: linkGoogleRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginLinkGoogleMutationOptions = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginLinkGoogle>>, TError,{data?: BodyType<LinkGoogleRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginLinkGoogle>>, TError,{data?: BodyType<LinkGoogleRequestDto>}, TContext> => {
+
+const mutationKey = ['loginLinkGoogle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginLinkGoogle>>, {data?: BodyType<LinkGoogleRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginLinkGoogle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginLinkGoogleMutationResult = NonNullable<Awaited<ReturnType<typeof loginLinkGoogle>>>
+    export type LoginLinkGoogleMutationBody = BodyType<LinkGoogleRequestDto> | undefined
+    export type LoginLinkGoogleMutationError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>
+
+    export const useLoginLinkGoogle = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginLinkGoogle>>, TError,{data?: BodyType<LinkGoogleRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginLinkGoogle>>,
+        TError,
+        {data?: BodyType<LinkGoogleRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginLinkGoogleMutationOptions(options), queryClient);
     }

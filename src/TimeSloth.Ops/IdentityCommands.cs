@@ -13,7 +13,8 @@ namespace TimeSloth.Ops;
 /// Same <see cref="ZitadelManagementClient"/> as the dev bootstrap, so the project,
 /// the two applications and the login client are the same objects in dev and in
 /// production — only the URIs differ. What the instance-wide console owns (SMTP, the
-/// Google provider, login policy) is deliberately left alone.
+/// Google provider, login policy) is deliberately left alone; the Google provider is
+/// only looked up, to publish its id.
 /// </para>
 /// <para>
 /// Touches no database: the tenant is re-pointed at the organization by
@@ -94,6 +95,25 @@ public static class IdentityCommands
                         "It can finalise a sign-in for any user: never in the browser, a log or the repository.");
         }
 
+        // Found, never created: the provider and its client secret are the console's.
+        var google = await zitadel.FindIdentityProviderAsync(
+            ZitadelManagementClient.GoogleProviderName, CancellationToken.None);
+        if (google is null)
+        {
+            report.Warn("No instance-level identity provider named 'Google': the login page will have no Google button.");
+        }
+        else
+        {
+            report.Ok($"Google provider ({google.Id}): active {YesNo(google.IsActive)}, " +
+                      $"creation {YesNo(google.IsCreationAllowed)}, auto-creation {YesNo(google.IsAutoCreation)}, " +
+                      $"linking {YesNo(google.IsLinkingAllowed)}, auto-linking {google.AutoLinking}");
+            if (!google.IsActive)
+                report.Warn("The Google provider is not active: activate it on the console.");
+            if (!google.IsCreationAllowed || !google.IsAutoCreation)
+                report.Warn("Creation is off: only people whose account is already linked to Google, or who link it " +
+                            "with their password, can sign in with it.");
+        }
+
         var identity = new
         {
             Issuer = issuerUri.GetLeftPart(UriPartial.Authority),
@@ -102,7 +122,8 @@ public static class IdentityCommands
             ProjectId = projectId,
             SpaClientId = spaClientId,
             ApiClientId = apiClientId,
-            AppOrigin = origin
+            AppOrigin = origin,
+            GoogleIdpId = google?.Id
         };
 
         await File.WriteAllTextAsync(
@@ -118,6 +139,9 @@ public static class IdentityCommands
             .AppendLine($"Zitadel__ProjectId={projectId}")
             .AppendLine($"Zitadel__ApiClientId={apiClientId}")
             .AppendLine($"Zitadel__SpaClientId={spaClientId}")
+            .AppendLine($"Login__AppOrigin={origin}")
+            // Not a secret: Google's client secret never leaves Zitadel.
+            .AppendLine(google is null ? "# Zitadel__GoogleIdpId: no provider named 'Google'" : $"Zitadel__GoogleIdpId={google.Id}")
             .ToString();
         await File.WriteAllTextAsync(Path.Combine(outDir, "api.env"), apiEnv);
 
@@ -139,6 +163,8 @@ public static class IdentityCommands
 
         return report.ExitCode;
     }
+
+    private static string YesNo(bool value) => value ? "yes" : "no";
 
     /// <summary>
     /// An absolute origin, HTTPS unless the rehearsal allows HTTP. Anything else is a
