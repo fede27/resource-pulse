@@ -42,7 +42,7 @@ export const it = {
       changeSubmit: 'Aggiorna e accedi',
       additionalFactorTitle: 'Serve un altro fattore',
       additionalFactorBody:
-        'Il tuo account usa una passkey o un codice di verifica, che questa pagina non gestisce ancora. Completa l’accesso dalla pagina di Zitadel.',
+        'Il tuo account usa una passkey o un codice di verifica, che TimeSloth non supporta ancora. Contatta l’amministratore per accedere.',
       backToLogin: 'Torna all’accesso',
     },
     password: {

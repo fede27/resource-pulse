@@ -11,7 +11,9 @@
     -AppOrigin and running again converges.
 
     What it does NOT touch, because it is configured by hand on the console: the
-    SMTP provider, the Google identity provider, the login policy.
+    SMTP provider, the Google identity provider, the login policy. The Google
+    provider is looked up by its exact name, 'Google': its options are printed and
+    its id goes to api.env (Zitadel__GoogleIdpId).
 
     Writes to -OutDir (outside the repository, which the script enforces):
       login-client-token.txt  SECRET. Only when a new token was minted: the API's

@@ -55,7 +55,7 @@ export const en: Loose<typeof it> = {
       changeSubmit: 'Update and sign in',
       additionalFactorTitle: 'Another factor is required',
       additionalFactorBody:
-        'Your account uses a passkey or a verification code, which this page does not handle yet. Finish signing in on the Zitadel page.',
+        'Your account uses a passkey or a verification code, which TimeSloth does not support yet. Contact your administrator to get access.',
       backToLogin: 'Back to sign-in',
     },
     password: {
