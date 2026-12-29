@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -6,6 +7,7 @@ using TimeSloth.Common.Tenancy;
 using TimeSloth.Domain.Access;
 using TimeSloth.Domain.Tenancy;
 using TimeSloth.Persistence;
+using TimeSloth.Persistence.Outbox;
 
 namespace TimeSloth.Ops;
 
@@ -40,7 +42,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
 
     private sealed record MemberRow(
         TenantRow Tenant, Guid Id, string Email, string? UserSub, string? DisplayName, AppRole Role,
-        DateTime CreatedAt, DateTimeOffset? LastVisit);
+        DateTime CreatedAt, DateTimeOffset? LastVisit, string? Mail, string? MailError);
 
     // ── Reading ──────────────────────────────────────────────────────────────
 
@@ -104,13 +106,16 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         var members = new List<MemberRow>();
         foreach (var tenant in tenants) members.AddRange(await MembersOfAsync(app, tenant));
 
-        Table(["TENANT", "EMAIL", "NAME", "ROLE", "STATE", "SINCE", "LAST VISIT"],
+        Table(["TENANT", "EMAIL", "NAME", "ROLE", "STATE", "SINCE", "LAST VISIT", "INVITATION MAIL"],
             [.. members.Select(m => new[]
             {
                 m.Tenant.Code, m.Email, m.DisplayName ?? "-", m.Role.ToString(),
-                m.UserSub is null ? "invited" : "member", Day(m.CreatedAt), Moment(m.LastVisit?.UtcDateTime)
+                m.UserSub is null ? "invited" : "member", Day(m.CreatedAt), Moment(m.LastVisit?.UtcDateTime),
+                m.UserSub is null ? m.Mail ?? "-" : "-"
             })]);
         Console.WriteLine();
+        foreach (var m in members.Where(m => m.UserSub is null && m.MailError is not null))
+            _report.Warn($"{m.Email}: the invitation has not left yet. {m.MailError}");
         _report.Info($"{members.Count(m => m.UserSub is not null)} member(s), {members.Count(m => m.UserSub is null)} invited and not signed in yet.");
         return _report.ExitCode;
     }
@@ -205,6 +210,22 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         return _report.ExitCode;
     }
 
+    /// <summary>Has the invitation mailed again to somebody who has not signed in yet.</summary>
+    public async Task<int> ResendInviteAsync(string email)
+    {
+        await using var app = await Sql.OpenAsync(connections.Application);
+        if (await RequirePersonAsync(app, email) is not { } person) return _report.ExitCode;
+        if (person.UserSub is not null)
+            return Refuse($"{person.Email} has already signed in to '{person.Tenant.Code}': there is no invite to send.");
+
+        _report.Info($"Mail {person.Email} the invitation to '{person.Tenant.Code}' ({person.Tenant.Name}) as {person.Role}.");
+        WarnIfNotActive(person.Tenant);
+        if (!confirmed) return NeedsConfirmation;
+
+        await ResendAsync(person.Tenant.Id, m => m.Id == person.Id);
+        return _report.ExitCode;
+    }
+
     public async Task<int> SetRoleAsync(string email, AppRole role)
     {
         await using var app = await Sql.OpenAsync(connections.Application);
@@ -278,6 +299,9 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
             ("role", role.ToString()), ("by", OpsUserAccessor.SystemSub), ("tenant", target.Id));
         await transaction.CommitAsync();
 
+        // Whoever has not signed in yet holds an invitation that names the old tenant.
+        if (person.UserSub is null) await ResendAsync(target.Id, m => m.Email == person.Email);
+
         _report.Ok($"{person.Email} is {role} in '{target.Code}', from their next request");
         return _report.ExitCode;
     }
@@ -293,7 +317,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
     private void WarnIfNotActive(TenantRow tenant)
     {
         if (tenant.Status != TenantStatus.Active)
-            _report.Warn($"'{tenant.Code}' is {tenant.Status}: nobody can enter it until it is reactivated.");
+            _report.Warn($"'{tenant.Code}' is {tenant.Status}: nobody can enter it, and no invitation leaves, until it is reactivated.");
     }
 
     private static string Describe(MemberRow person) =>
@@ -336,8 +360,18 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
             return Task.CompletedTask;
         });
         _report.Ok($"{email} is invited to '{code}' as {role}");
-        _report.Info("No mail is sent: tell them to sign in with that address.");
+        SayMailIsOnItsWay();
     }
+
+    private async Task ResendAsync(Guid tenantId, Expression<Func<Membership, bool>> who)
+    {
+        await InTenantAsync(tenantId, async db => (await db.Memberships.SingleAsync(who)).ResendInvite());
+        SayMailIsOnItsWay();
+    }
+
+    /// <summary>It is the worker that sends it, from the event saved with the invite (ADR-0041).</summary>
+    private void SayMailIsOnItsWay() =>
+        _report.Info("The invitation is mailed by the worker, within a minute if the tenant is active: 'members' says when it has left.");
 
     /// <summary>A write through the domain, the stamp interceptor and the policies, like the API's own.</summary>
     private async Task InTenantAsync(Guid tenantId, Func<TimeSlothDbContext, Task> change)
@@ -364,16 +398,29 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
     {
         await EnterAsync(app, tenant.Id);
         var rows = await Sql.RowsAsync(app, """
-            SELECT m.id, m.email::text, m.user_sub, m.display_name, m.role, m.created_at, v.last_visited_at
+            SELECT m.id, m.email::text, m.user_sub, m.display_name, m.role, m.created_at, v.last_visited_at,
+                   o.status, o.completed_at, o.last_error
               FROM memberships m
+              LEFT JOIN LATERAL (
+                   SELECT status, completed_at, last_error FROM outbox_messages
+                    WHERE type = @invited AND payload ->> 'membershipId' = m.id::text
+                    ORDER BY occurred_at DESC LIMIT 1) o ON true
               LEFT JOIN signal_visits v ON v.user_sub = m.user_sub
              WHERE @email = '' OR m.email = @email::citext
              ORDER BY m.email
-            """, ("email", email?.Trim() ?? string.Empty));
+            """, ("email", email?.Trim() ?? string.Empty), ("invited", OutboxEvents.MembershipInvited));
 
         return [.. rows.Select(r => new MemberRow(
             tenant, (Guid)r[0]!, (string)r[1]!, (string?)r[2], (string?)r[3], Enum.Parse<AppRole>((string)r[4]!),
-            (DateTime)r[5]!, (DateTime?)r[6]))];
+            (DateTime)r[5]!, (DateTime?)r[6],
+            (string?)r[7] switch
+            {
+                nameof(OutboxStatus.Processed) => $"sent {Moment((DateTime?)r[8])}",
+                nameof(OutboxStatus.Pending) => "waiting",
+                nameof(OutboxStatus.Failed) => "FAILED",
+                _ => null
+            },
+            (string?)r[9]))];
     }
 
     private static Task EnterAsync(NpgsqlConnection app, Guid tenantId, bool local = false) =>

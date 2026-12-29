@@ -185,8 +185,16 @@ SELECT t.code || ' ' || m.role || ' ' || coalesce(m.user_sub, 'invited')
     Assert-Sql 'the refused tenant does not exist' "SELECT count(*) FROM control_plane.tenants WHERE code = 'fourth'" '0'
     Assert-Refused 'inviting a person of another tenant' { & $tenantScript invite second @common -Email 'luca@third.local' -Role Viewer -Yes }
 
+    # The invite and its event are saved together; the worker, not started here, would
+    # mail it. The address stays out of the event.
+    Assert-Sql 'the invitation waits in the outbox' "SELECT o.status || ' ' || o.type || ' ' || (o.payload ? 'email') FROM outbox_messages o JOIN memberships m ON o.payload ->> 'membershipId' = m.id::text AND o.tenant_id = m.tenant_id WHERE m.email = 'luca@third.local'" 'Pending membership-invited false'
+    Assert-Sql 'a refused invite leaves no event' "SELECT count(*) FROM outbox_messages o WHERE NOT EXISTS (SELECT 1 FROM memberships m WHERE o.payload ->> 'membershipId' = m.id::text)" '0'
+    & $tenantScript resend-invite @common -Email 'luca@third.local' -Yes
+    Assert-Sql 'asking again adds an event' "SELECT count(*) FROM outbox_messages o JOIN memberships m ON o.payload ->> 'membershipId' = m.id::text WHERE m.email = 'luca@third.local'" '2'
+
     # Luca signs in: from here on the row carries a subject, and the move must keep it.
     Invoke-Psql 'timesloth' "UPDATE memberships SET user_sub = 'sub-luca', display_name = 'Luca' WHERE email = 'luca@third.local';"
+    Assert-Refused 'inviting again somebody who is in' { & $tenantScript resend-invite @common -Email 'luca@third.local' -Yes }
     & $tenantScript set-role @common -Email 'LUCA@third.local' -Role Viewer -Yes
     Assert-Sql 'the role changed' "$where 'luca@third.local'" 'third Viewer sub-luca'
     & $tenantScript move-member @common -Email 'luca@third.local' -To second -Role Planner -Yes

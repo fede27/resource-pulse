@@ -1,0 +1,18 @@
+<h1>{{ organization }} ti invita su TimeSloth</h1>
+<p>TimeSloth è lo strumento per pianificare le persone sui progetti.</p>
+{% case role -%}
+{% when 'Owner' -%}
+<p>Il tuo ruolo è Owner: puoi pianificare, configurare l'organizzazione e gestire gli accessi.</p>
+{% when 'Planner' -%}
+<p>Il tuo ruolo è Planner: puoi consultare e modificare la pianificazione.</p>
+{% when 'Viewer' -%}
+<p>Il tuo ruolo è Viewer: puoi consultare la pianificazione.</p>
+{% endcase -%}
+{% render 'partials/button', label: 'Entra in TimeSloth', url: app_url %}
+<h2>Come accedere</h2>
+<p>Usa questo indirizzo: {{ email }}. L'invito non vale per altri.</p>
+<ul>
+  <li>Se è un account Google, scegli «Continua con Google».</li>
+  <li>Altrimenti usa la tua password di TimeSloth. Se non hai ancora un account, chiedilo a chi ti ha invitato.</li>
+</ul>
+<p class="note">Non aspettavi questo invito? Puoi ignorare questa email.</p>

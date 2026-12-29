@@ -1,0 +1,19 @@
+{{ organization }} ti invita su TimeSloth
+
+TimeSloth è lo strumento per pianificare le persone sui progetti.
+{% case role -%}
+{% when 'Owner' -%}
+Il tuo ruolo è Owner: puoi pianificare, configurare l'organizzazione e gestire gli accessi.
+{% when 'Planner' -%}
+Il tuo ruolo è Planner: puoi consultare e modificare la pianificazione.
+{% when 'Viewer' -%}
+Il tuo ruolo è Viewer: puoi consultare la pianificazione.
+{% endcase %}
+Entra in TimeSloth: {{ app_url }}
+
+Come accedere
+Usa questo indirizzo: {{ email }}. L'invito non vale per altri.
+- Se è un account Google, scegli «Continua con Google».
+- Altrimenti usa la tua password di TimeSloth. Se non hai ancora un account, chiedilo a chi ti ha invitato.
+
+Non aspettavi questo invito? Puoi ignorare questa email.

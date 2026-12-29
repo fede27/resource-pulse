@@ -96,6 +96,22 @@ App container only - the proxy in front:
 Worker only:
 
   Signals__SweepIntervalHours   24 (the default)
+  Mail__Host                    the SMTP server               plain
+  Mail__Port                    465 (default) or 2465: TLS;   plain
+                                587 or 2587: STARTTLS
+  Mail__User                    the SMTP user                 plain
+  Mail__Password                the SMTP password             SECRET
+  Mail__From                    the sender's address          plain
+  Mail__Language                it (default) or en            plain
+  Login__AppOrigin              https://app.timesloth.it      plain
+                                where the invitation leads
+
+  These send the invitations to a tenant. The same values as the SMTP provider on
+  the Zitadel console work here: with Scaleway's TEM the host is
+  smtp.tem.scaleway.com, the user the project id, the password an API secret key,
+  and the sender's domain must be verified there. Without Mail__Host the
+  invitations wait in the database; with only some of these the worker does not
+  start.
   PORT                          set by the platform; the worker answers it with
                                 an empty 204 (ProbeListener) and serves nothing
 
@@ -131,5 +147,8 @@ Worker only:
   - Google, in a private window: an invited address enters with its role; an
     address nobody invited gets "Non hai accesso". "redirect_uri_mismatch" means
     the redirect URI above is missing from the Google OAuth client.
+  - Invite an address of yours (deploy/tenants/tenant.ps1 invite): the mail arrives
+    within a minute, and "members" says it was sent. If it does not, "members" shows
+    the mail server's answer.
   - The worker's log shows "Swept tenant ..." within a minute of starting, and the
     dashboard stops saying the detector has never run.

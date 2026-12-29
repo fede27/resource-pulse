@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Every mail we send: the SMTP client, the Liquid templates (Templates/) and what
+       renders them. No sentence and no markup lives in code, here or in whoever sends
+       (ADR-0041). -->
+
+  <PropertyGroup>
+    <!-- Keeps the folders of the embedded templates, which one name each would lose. -->
+    <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Templates\**\*.liquid" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Fluid.Core" />
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" />
+  </ItemGroup>
+
+</Project>

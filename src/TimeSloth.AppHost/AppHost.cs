@@ -239,7 +239,14 @@ builder.AddProject<Projects.TimeSloth_SignalWorker>("signal-worker")
     // and the cadence is operational configuration precisely so it can differ
     // per environment without touching SignalPolicy (ADR-0032 §12).
     .WithEnvironment("Signals__SweepIntervalHours", "1")
-    .WithEnvironment("Signals__InitialDelaySeconds", "15");
+    .WithEnvironment("Signals__InitialDelaySeconds", "15")
+    // Invitations land in Mailpit, like Zitadel's own mail. Not WaitFor(mailpit): a
+    // mail that cannot leave is tried again (ADR-0041).
+    .WithEnvironment("Mail__Host", "localhost")
+    .WithEnvironment("Mail__Port", "1025")
+    .WithEnvironment("Mail__From", "noreply@timesloth.local")
+    .WithEnvironment("Mail__AllowPlaintext", "true")
+    .WithEnvironment("Login__AppOrigin", "http://localhost:5173");
 
 builder.AddNpmApp("frontend", "../frontend", "dev")
     .WaitFor(api)

@@ -2,7 +2,14 @@ using TimeSloth.Domain.Events;
 
 namespace TimeSloth.Domain;
 
-public abstract class Entity<TId> where TId : IEquatable<TId>
+/// <summary>The recorded events of an entity, whatever its key: what the outbox reads (ADR-0041).</summary>
+public interface IHasDomainEvents
+{
+    IReadOnlyCollection<IDomainEvent> DomainEvents { get; }
+    void ClearDomainEvents();
+}
+
+public abstract class Entity<TId> : IHasDomainEvents where TId : IEquatable<TId>
 {
     private readonly List<IDomainEvent> _domainEvents = new();
 

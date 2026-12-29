@@ -1,0 +1,18 @@
+<h1>{{ organization }} invites you to TimeSloth</h1>
+<p>TimeSloth is where people are planned on projects.</p>
+{% case role -%}
+{% when 'Owner' -%}
+<p>Your role is Owner: you can plan, configure the organization and manage access.</p>
+{% when 'Planner' -%}
+<p>Your role is Planner: you can view and change the plan.</p>
+{% when 'Viewer' -%}
+<p>Your role is Viewer: you can view the plan.</p>
+{% endcase -%}
+{% render 'partials/button', label: 'Open TimeSloth', url: app_url %}
+<h2>How to sign in</h2>
+<p>Use this address: {{ email }}. The invitation is not valid for any other.</p>
+<ul>
+  <li>If it is a Google account, choose “Continue with Google”.</li>
+  <li>Otherwise use your TimeSloth password. If you do not have an account yet, ask the person who invited you.</li>
+</ul>
+<p class="note">Not expecting this invitation? You can ignore this email.</p>

@@ -33,6 +33,7 @@ using TimeSloth.Persistence.Tenancy;
 //   suspend-tenant   --tenant <code>                                         (owner)
 //   reactivate-tenant --tenant <code>                                        (owner)
 //   invite           --tenant <code> --email <email> --role <role>
+//   resend-invite    --email <email>
 //   set-role         --email <email> --role <role>
 //   revoke           --email <email>
 //   move-member      --email <email> --to <code> --role <role>
@@ -49,7 +50,7 @@ using TimeSloth.Persistence.Tenancy;
 var command = args.FirstOrDefault();
 if (command is null or "help" or "--help")
 {
-    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity|list-tenants|members|create-tenant|suspend-tenant|reactivate-tenant|invite|set-role|revoke|move-member> [--option value]...");
+    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity|list-tenants|members|create-tenant|suspend-tenant|reactivate-tenant|invite|resend-invite|set-role|revoke|move-member> [--option value]...");
     return 2;
 }
 
@@ -57,7 +58,7 @@ if (command is null or "help" or "--help")
 var needsDatabase = command != "provision-identity";
 
 // The commands about people run on the application role alone.
-var needsOwner = command is not ("list-tenants" or "members" or "invite" or "set-role" or "revoke" or "move-member");
+var needsOwner = command is not ("list-tenants" or "members" or "invite" or "resend-invite" or "set-role" or "revoke" or "move-member");
 
 // The command name is positional; everything after it is --key value configuration.
 var builder = Host.CreateApplicationBuilder(args.Skip(1).ToArray());
@@ -173,6 +174,8 @@ try
             return await Tenants().SetStatusAsync(Option("tenant"), TenantStatus.Active);
         case "invite":
             return await Tenants().InviteAsync(Option("tenant"), Option("email"), Role());
+        case "resend-invite":
+            return await Tenants().ResendInviteAsync(Option("email"));
         case "set-role":
             return await Tenants().SetRoleAsync(Option("email"), Role());
         case "revoke":

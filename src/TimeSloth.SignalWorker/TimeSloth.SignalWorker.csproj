@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\TimeSloth.Services\TimeSloth.Services.csproj" />
+    <ProjectReference Include="..\TimeSloth.Mail\TimeSloth.Mail.csproj" />
     <ProjectReference Include="..\TimeSloth.Persistence\TimeSloth.Persistence.csproj" />
     <ProjectReference Include="..\TimeSloth.Domain\TimeSloth.Domain.csproj" />
     <ProjectReference Include="..\TimeSloth.Common\TimeSloth.Common.csproj" />

@@ -1,4 +1,5 @@
 using TimeSloth.Common.Domain;
+using TimeSloth.Domain.Events;
 
 namespace TimeSloth.Domain.Access;
 
@@ -72,7 +73,7 @@ public sealed class Membership : Entity<Guid>
     {
         var normalizedEmail = NormalizeEmail(email);
 
-        return new Membership
+        var membership = new Membership
         {
             Id = Guid.NewGuid(),
             Email = normalizedEmail,
@@ -80,6 +81,17 @@ public sealed class Membership : Entity<Guid>
             GrantedByUserSub = Normalize(grantedByUserSub),
             CreatedAt = DateTime.UtcNow
         };
+        membership.Announce();
+        return membership;
+    }
+
+    /// <summary>Asks for the invitation to be sent again, for one that was lost.</summary>
+    public void ResendInvite()
+    {
+        if (!IsPending)
+            throw new DomainException($"'{Email}' has already signed in: there is no invite to send.");
+
+        Announce();
     }
 
     /// <summary>
@@ -132,6 +144,7 @@ public sealed class Membership : Entity<Guid>
 
         Email = normalized;
         Touch();
+        Announce();
     }
 
     private static string NormalizeEmail(string email)
@@ -153,6 +166,8 @@ public sealed class Membership : Entity<Guid>
         var trimmed = value?.Trim();
         return string.IsNullOrEmpty(trimmed) ? null : trimmed;
     }
+
+    private void Announce() => RaiseEvent(new MembershipInvited(Id, DateTimeOffset.UtcNow));
 
     private void Touch() => UpdatedAt = DateTime.UtcNow;
 }

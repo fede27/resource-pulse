@@ -2,13 +2,16 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using TimeSloth.Common.Auth;
 using TimeSloth.Common.Tenancy;
 using TimeSloth.Domain;
+using TimeSloth.Mail;
 using TimeSloth.Persistence;
 using TimeSloth.Persistence.ControlPlane;
 using TimeSloth.Persistence.Tenancy;
+using TimeSloth.Services.Access;
 using TimeSloth.Services.Allocations;
 using TimeSloth.Services.Capacity;
 using TimeSloth.Services.Configuration;
 using TimeSloth.Services.Load;
+using TimeSloth.Services.Outbox;
 using TimeSloth.Services.Signals;
 using TimeSloth.SignalWorker;
 
@@ -77,10 +80,40 @@ builder.Services.AddSingleton(new SweepOptions(
 
 builder.Services.AddHostedService<SignalSweepWorker>();
 
+// ── The outbox: domain events that somebody acts on (ADR-0041) ───────────────
+// Today only invitations. Without mail settings the events wait in the table and
+// leave once it is configured: failing them one by one would lose them instead.
+var mail = builder.Configuration.GetSection(SmtpSettings.SectionName).Get<SmtpSettings>() ?? new SmtpSettings();
+if (mail.IsConfigured)
+{
+    mail.Validate();
+    if (!Uri.TryCreate(builder.Configuration["Login:AppOrigin"], UriKind.Absolute, out var appOrigin)
+        || (appOrigin.Scheme != Uri.UriSchemeHttps && !mail.AllowPlaintext))
+        throw new InvalidOperationException("Login:AppOrigin must be the https origin of the application: invitations link to it.");
+    var language = builder.Configuration["Mail:Language"] ?? "it";
+    var templates = new MailTemplates();
+    if (!templates.Exists(InvitationMailModel.Template, language))
+        throw new InvalidOperationException($"Mail:Language is '{language}', but no invitation is written in it.");
+
+    builder.Services.AddSingleton(mail);
+    builder.Services.AddSingleton(templates);
+    builder.Services.AddSingleton<IMailSender, SmtpMailSender>();
+    builder.Services.AddSingleton(new InvitationMailOptions(appOrigin, language));
+    builder.Services.AddScoped<IDomainEventHandler, InvitationMailHandler>();
+    builder.Services.AddScoped<OutboxProcessor>();
+    builder.Services.AddSingleton(new OutboxOptions(
+        TimeSpan.FromSeconds(builder.Configuration.GetValue("Outbox:IntervalSeconds", 15)),
+        TimeSpan.FromSeconds(builder.Configuration.GetValue("Signals:InitialDelaySeconds", 20))));
+    builder.Services.AddHostedService<OutboxWorker>();
+}
+
 // Deployed as a Serverless Container, which needs a port to answer (ProbeListener).
 if (int.TryParse(builder.Configuration["PORT"], out var probePort))
     builder.Services.AddHostedService(sp =>
         new ProbeListener(sp.GetRequiredService<ILogger<ProbeListener>>(), probePort));
 
 var host = builder.Build();
+if (!mail.IsConfigured)
+    host.Services.GetRequiredService<ILogger<OutboxWorker>>().LogWarning(
+        "Mail:Host is not set: invitations are not mailed. They wait in the outbox until it is.");
 host.Run();

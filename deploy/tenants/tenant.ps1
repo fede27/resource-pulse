@@ -16,12 +16,16 @@
       suspend      <code>                   members are refused, data stays
       reactivate   <code>
       invite       <code> -Email <email> -Role <role>
+      resend-invite -Email <email>          mails the invitation again
       set-role     -Email <email> -Role <role>
       revoke       -Email <email>
       move-member  -Email <email> -To <code> -Role <role>
 
     A person is in one tenant only, so the commands about a person take the address
     and find the tenant themselves. Roles: Viewer, Planner, Owner.
+
+    Invitations are mailed by the worker (ADR-0041), usually within a minute: 'members'
+    says whether the mail has left. No mail setting is needed here.
 
     Passwords are prompted for, or read from TIMESLOTH_APP_PASSWORD and
     TIMESLOTH_OWNER_PASSWORD when set. Only create, suspend and reactivate need the
@@ -46,7 +50,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('configure', 'list', 'members', 'create', 'suspend', 'reactivate', 'invite', 'set-role', 'revoke', 'move-member')]
+    [ValidateSet('configure', 'list', 'members', 'create', 'suspend', 'reactivate', 'invite', 'resend-invite', 'set-role', 'revoke', 'move-member')]
     [string] $Command,
     [Parameter(Position = 1)] [string] $Tenant,
     [string] $Name,
@@ -100,6 +104,7 @@ $needs = @{
     'suspend'     = @('Tenant')
     'reactivate'  = @('Tenant')
     'invite'      = 'Tenant', 'Email', 'Role'
+    'resend-invite' = @('Email')
     'set-role'    = 'Email', 'Role'
     'revoke'      = @('Email')
     'move-member' = 'Email', 'To', 'Role'
@@ -110,7 +115,7 @@ if ($missing) {
 }
 # The person's tenant is found from the address: a code here would be ignored, and
 # ignoring what somebody typed is how the wrong person gets changed.
-if ($Tenant -and $Command -in 'list', 'set-role', 'revoke', 'move-member') {
+if ($Tenant -and $Command -in 'list', 'resend-invite', 'set-role', 'revoke', 'move-member') {
     throw "'$Command' takes no tenant code ('$Tenant'). See: Get-Help $PSCommandPath"
 }
 

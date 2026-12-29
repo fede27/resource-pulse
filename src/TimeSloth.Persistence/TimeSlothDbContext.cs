@@ -14,6 +14,7 @@ using TimeSloth.Domain.Signals;
 using TimeSloth.Domain.Skills;
 using TimeSloth.Domain.Tags;
 using TimeSloth.Domain.Teams;
+using TimeSloth.Persistence.Outbox;
 using TimeSloth.Persistence.Tenancy;
 
 namespace TimeSloth.Persistence;
@@ -74,6 +75,9 @@ public class TimeSlothDbContext(DbContextOptions<TimeSlothDbContext> options) : 
     public DbSet<PlanSignal> PlanSignals => Set<PlanSignal>();
     public DbSet<SignalSweepState> SignalSweepStates => Set<SignalSweepState>();
     public DbSet<SignalVisit> SignalVisits => Set<SignalVisit>();
+
+    // Domain events waiting for whoever acts on them (ADR-0041).
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     // Org-level configuration singletons (ADR-0020; SignalPolicy is the fifth,
     // ADR-0032 §12).
