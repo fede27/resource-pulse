@@ -6,6 +6,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TimeSloth.Common.Auth;
 using TimeSloth.Common.Tenancy;
+using TimeSloth.Domain.Access;
+using TimeSloth.Domain.Tenancy;
 using TimeSloth.Ops;
 using TimeSloth.Persistence;
 using TimeSloth.Persistence.Tenancy;
@@ -22,6 +24,19 @@ using TimeSloth.Persistence.Tenancy;
 //   seed-demo        --tenant <code>
 //   smoke            --tenant <code> [--expect-demo-data true]
 //
+// Tenants, day to day (deploy/tenants/tenant.ps1). A change stops with exit code 3
+// after saying what it would do, until --yes is given:
+//
+//   list-tenants
+//   members          [--tenant <code>]
+//   create-tenant    --tenant <code> --name <name> [--owner-email <email>]   (owner)
+//   suspend-tenant   --tenant <code>                                         (owner)
+//   reactivate-tenant --tenant <code>                                        (owner)
+//   invite           --tenant <code> --email <email> --role <role>
+//   set-role         --email <email> --role <role>
+//   revoke           --email <email>
+//   move-member      --email <email> --to <code> --role <role>
+//
 //   provision-identity --issuer <https origin> --app-origin <https origin> --out-dir <dir>
 //                    Zitadel only, no database: project, SPA + API applications,
 //                    login client and its token (deploy/zitadel/provision-identity.ps1).
@@ -34,12 +49,15 @@ using TimeSloth.Persistence.Tenancy;
 var command = args.FirstOrDefault();
 if (command is null or "help" or "--help")
 {
-    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity> [--option value]...");
+    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity|list-tenants|members|create-tenant|suspend-tenant|reactivate-tenant|invite|set-role|revoke|move-member> [--option value]...");
     return 2;
 }
 
 // The only command that never opens the database, and so must not demand its settings.
 var needsDatabase = command != "provision-identity";
+
+// The commands about people run on the application role alone.
+var needsOwner = command is not ("list-tenants" or "members" or "invite" or "set-role" or "revoke" or "move-member");
 
 // The command name is positional; everything after it is --key value configuration.
 var builder = Host.CreateApplicationBuilder(args.Skip(1).ToArray());
@@ -65,7 +83,9 @@ if (needsDatabase)
 {
     try
     {
-        connections = OpsConnections.From(builder.Configuration);
+        connections = needsOwner
+            ? OpsConnections.From(builder.Configuration)
+            : OpsConnections.ApplicationOnly(builder.Configuration);
     }
     catch (InvalidOperationException ex)
     {
@@ -96,6 +116,15 @@ string Option(string name) =>
     configuration[name] is { Length: > 0 } value
         ? value
         : throw new UsageException($"{command} requires --{name}.");
+
+string? Optional(string name) => configuration[name] is { Length: > 0 } value ? value : null;
+
+AppRole Role() =>
+    Enum.TryParse<AppRole>(Option("role"), ignoreCase: true, out var role) && Enum.IsDefined(role)
+        ? role
+        : throw new UsageException($"--role must be one of {string.Join(", ", Enum.GetNames<AppRole>())}.");
+
+TenantAdministration Tenants() => new(host.Services, connections, configuration.GetValue("yes", false));
 
 try
 {
@@ -132,6 +161,24 @@ try
                 ? report.ExitCode
                 : await DatabaseCommands.SmokeAsync(connections, tenantId.Value, configuration.GetValue("expect-demo-data", false));
         }
+        case "list-tenants":
+            return await Tenants().ListAsync();
+        case "members":
+            return await Tenants().MembersAsync(Optional("tenant"));
+        case "create-tenant":
+            return await Tenants().CreateAsync(Option("tenant"), Option("name"), Optional("owner-email"));
+        case "suspend-tenant":
+            return await Tenants().SetStatusAsync(Option("tenant"), TenantStatus.Suspended);
+        case "reactivate-tenant":
+            return await Tenants().SetStatusAsync(Option("tenant"), TenantStatus.Active);
+        case "invite":
+            return await Tenants().InviteAsync(Option("tenant"), Option("email"), Role());
+        case "set-role":
+            return await Tenants().SetRoleAsync(Option("email"), Role());
+        case "revoke":
+            return await Tenants().RevokeAsync(Option("email"));
+        case "move-member":
+            return await Tenants().MoveAsync(Option("email"), Option("to"), Role());
         default:
             Console.Error.WriteLine($"Unknown command '{command}'.");
             return 2;

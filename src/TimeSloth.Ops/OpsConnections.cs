@@ -23,10 +23,39 @@ namespace TimeSloth.Ops;
 /// </remarks>
 public sealed partial class OpsConnections
 {
-    public required string Owner { get; init; }
+    private readonly string? _owner;
+    private readonly string? _ownerRole;
+
+    /// <summary>
+    /// The owner connection. A command that only deals with people is not given it
+    /// (least privilege, and one password less to type), so asking is then an error.
+    /// </summary>
+    public string Owner => _owner ?? throw OwnerNotGiven();
+    public string OwnerRole => _ownerRole ?? throw OwnerNotGiven();
     public required string Application { get; init; }
-    public required string OwnerRole { get; init; }
     public required string AppRole { get; init; }
+
+    private OpsConnections(string? owner, string? ownerRole) => (_owner, _ownerRole) = (owner, ownerRole);
+
+    private static InvalidOperationException OwnerNotGiven() =>
+        new("This command needs the owner credentials: Db:OwnerUser and Db:OwnerPassword.");
+
+    /// <summary>The application role alone, as a deployed host connects.</summary>
+    public static OpsConnections ApplicationOnly(IConfiguration configuration)
+    {
+        var application = AppDbConnection.Endpoint(configuration);
+        application.Username = Required(configuration, "Tenancy:AppDbRole");
+        application.Password = Required(configuration, "Tenancy:AppDbPassword");
+        application.ApplicationName = "timesloth-ops";
+        application.Timeout = 15;
+        application.MaxPoolSize = 5;
+
+        return new OpsConnections(owner: null, ownerRole: null)
+        {
+            Application = application.ConnectionString,
+            AppRole = Identifier(Required(configuration, "Tenancy:AppDbRole"))
+        };
+    }
 
     public static OpsConnections From(IConfiguration configuration)
     {
@@ -52,11 +81,9 @@ public sealed partial class OpsConnections
 
         var resolved = AppDbConnection.Resolve(withOwner, isDevelopment: false);
 
-        return new OpsConnections
+        return new OpsConnections(owner, Identifier(Required(configuration, "Db:OwnerUser")))
         {
-            Owner = owner,
             Application = resolved.Application!,
-            OwnerRole = Identifier(Required(configuration, "Db:OwnerUser")),
             AppRole = Identifier(Required(configuration, "Tenancy:AppDbRole"))
         };
     }

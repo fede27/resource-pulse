@@ -18,6 +18,9 @@
       - timesloth_app:   NOSUPERUSER NOBYPASSRLS, CONNECT only ("Read/Write" before
         any table exists)
 
+    Afterwards it exercises every command of deploy/tenants/tenant.ps1 on the same
+    database, the refusals included.
+
     The container is removed at the end unless -Keep is given.
 
 .PARAMETER PostgresImage
@@ -46,6 +49,7 @@ $container = 'timesloth-deploy-rehearsal'
 $superPassword = [guid]::NewGuid().ToString('N')
 $ownerPassword = [guid]::NewGuid().ToString('N')
 $appPassword = [guid]::NewGuid().ToString('N')
+$settingsFile = Join-Path ([IO.Path]::GetTempPath()) "$container.json"
 
 # Windows PowerShell 5.1 turns any stderr line of a native command into a
 # terminating error under 'Stop' - and docker reports progress on stderr. Native
@@ -144,8 +148,75 @@ GRANT CONNECT ON DATABASE timesloth TO timesloth_app;
 
     Write-Host ''
     Write-Host 'Two tenants, one person each: passed.' -ForegroundColor Green
+
+    # -- The tenant commands, on the same database ---------------------------------
+    Write-Host ''
+    Write-Host 'Rehearsing deploy/tenants/tenant.ps1 ...' -ForegroundColor Cyan
+    $tenantScript = Join-Path $PSScriptRoot '..\tenants\tenant.ps1'
+    $common = @{ SettingsFile = $settingsFile }
+
+    function Assert-Sql([string] $What, [string] $Sql, [string] $Expected) {
+        $actual = (Invoke-Native { $Sql | & docker exec -i -e PGPASSWORD=$superPassword $container psql -v ON_ERROR_STOP=1 -qtA -U postgres -d timesloth }) -join '|'
+        if ($actual -ne $Expected) { throw "Rehearsal FAILED: $What. Expected '$Expected', found '$actual'." }
+        Write-Host "  as expected: $What" -ForegroundColor Green
+    }
+    function Assert-Refused([string] $What, [scriptblock] $Block) {
+        try { & $Block }
+        catch {
+            # Exit 1 is a refusal; anything else is a broken call.
+            if ("$_" -notlike '*was not carried out (exit 1)*') { throw }
+            Write-Host "  refused, as expected: $What" -ForegroundColor Green
+            return
+        }
+        throw "Rehearsal FAILED: not refused: $What."
+    }
+    $where = @'
+SELECT t.code || ' ' || m.role || ' ' || coalesce(m.user_sub, 'invited')
+  FROM memberships m JOIN control_plane.tenants t ON t.id = m.tenant_id
+ WHERE m.email = 
+'@
+
+    & $tenantScript configure @common -DbHost 'localhost' -Port $HostPort -SslMode Disable -AllowPlaintext
+
+    & $tenantScript create third @common -Name 'Third customer' -OwnerEmail 'owner@third.local' -Yes
+    & $tenantScript invite third @common -Email 'luca@third.local' -Role Planner -Yes
+    Assert-Refused 'a code that is taken' { & $tenantScript create third @common -Name 'Again' -Yes }
+    Assert-Refused 'creating a tenant for an owner of another' { & $tenantScript create fourth @common -Name 'Fourth' -OwnerEmail 'OWNER@third.local' -Yes }
+    Assert-Sql 'the refused tenant does not exist' "SELECT count(*) FROM control_plane.tenants WHERE code = 'fourth'" '0'
+    Assert-Refused 'inviting a person of another tenant' { & $tenantScript invite second @common -Email 'luca@third.local' -Role Viewer -Yes }
+
+    # Luca signs in: from here on the row carries a subject, and the move must keep it.
+    Invoke-Psql 'timesloth' "UPDATE memberships SET user_sub = 'sub-luca', display_name = 'Luca' WHERE email = 'luca@third.local';"
+    & $tenantScript set-role @common -Email 'LUCA@third.local' -Role Viewer -Yes
+    Assert-Sql 'the role changed' "$where 'luca@third.local'" 'third Viewer sub-luca'
+    & $tenantScript move-member @common -Email 'luca@third.local' -To second -Role Planner -Yes
+    Assert-Sql 'the person moved, with their identity' "$where 'luca@third.local'" 'second Planner sub-luca'
+
+    Assert-Refused 'demoting the last owner' { & $tenantScript set-role @common -Email 'owner@third.local' -Role Planner -Yes }
+    Assert-Refused 'revoking the last owner' { & $tenantScript revoke @common -Email 'owner@third.local' -Yes }
+    Assert-Refused 'moving the last owner away' { & $tenantScript move-member @common -Email 'owner@third.local' -To second -Role Viewer -Yes }
+
+    & $tenantScript suspend third @common -Yes
+    Assert-Sql 'the tenant is suspended' "SELECT status FROM control_plane.tenants WHERE code = 'third'" 'Suspended'
+    & $tenantScript reactivate third @common -Yes
+    Assert-Sql 'the tenant is active again' "SELECT status FROM control_plane.tenants WHERE code = 'third'" 'Active'
+
+    & $tenantScript revoke @common -Email 'luca@third.local' -Yes
+    Assert-Sql 'the person is in no tenant' "SELECT count(*) FROM memberships WHERE email = 'luca@third.local'" '0'
+    Assert-Refused 'a person who is nowhere' { & $tenantScript revoke @common -Email 'luca@third.local' -Yes }
+
+    & $tenantScript members @common
+    & $tenantScript members third @common
+
+    # The everyday commands run without the owner's password.
+    $env:TIMESLOTH_OWNER_PASSWORD = $null
+    & $tenantScript list @common
+
+    Write-Host ''
+    Write-Host 'Tenant commands: passed.' -ForegroundColor Green
 }
 finally {
+    Remove-Item -LiteralPath $settingsFile -ErrorAction SilentlyContinue
     $env:TIMESLOTH_OWNER_PASSWORD = $null
     $env:TIMESLOTH_APP_PASSWORD = $null
     if ($Keep) {
