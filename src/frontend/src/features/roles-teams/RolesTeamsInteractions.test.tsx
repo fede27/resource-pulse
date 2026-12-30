@@ -61,7 +61,7 @@ describe('<RolesTeamsPage> — adjustment editor', () => {
     const drawer = await screen.findByRole('dialog');
     // "Ferie" add button (plus-icon composed name) inside the drawer.
     await user.click(within(drawer).getByRole('button', { name: /Ferie/ }));
-    await screen.findByText('Nuova eccezione');
+    await screen.findByText('Aggiungi ferie o straordinari');
     // The editor is the second dialog (over the still-open inspector drawer).
     const dialogs = screen.getAllByRole('dialog');
     return dialogs[dialogs.length - 1]!;
@@ -77,7 +77,7 @@ describe('<RolesTeamsPage> — adjustment editor', () => {
 
     // Saving without a reason surfaces the inline error.
     await user.click(inModal.getByRole('button', { name: 'Aggiungi' }));
-    expect(await screen.findByText('Obbligatoria.')).toBeInTheDocument();
+    expect(await screen.findByText('Scrivi un motivo.')).toBeInTheDocument();
 
     // Un-checking "full day" reveals the absence-hours field.
     await user.click(inModal.getByRole('checkbox', { name: 'Giornata intera' }));

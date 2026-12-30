@@ -23,7 +23,7 @@ describe('<RolesTeamsPage> — Registry', () => {
     // default-selected PM role is empty → status chip + no-capacity hint.
     await screen.findByText('Sviluppatore');
     expect(await screen.findByText('ruoli senza persone')).toBeInTheDocument();
-    expect(screen.getByText(/non contribuisce alla capacità/)).toBeInTheDocument();
+    expect(screen.getByText(/non c’è nessuno adatto a coprirlo/)).toBeInTheDocument();
 
     // Selecting Sviluppatore reveals its two people.
     await user.click(screen.getByText('Sviluppatore'));
@@ -51,7 +51,7 @@ describe('<RolesTeamsPage> — Registry', () => {
     await user.click(await screen.findByText('Sviluppatore'));
     await user.click(await screen.findByText('Ada Lovelace'));
 
-    expect(await screen.findByText('Ruolo · asse di valutazione')).toBeInTheDocument();
+    expect(await screen.findByText('Ruolo')).toBeInTheDocument();
     expect(await screen.findByText('Remote')).toBeInTheDocument();
   });
 });
@@ -83,7 +83,7 @@ describe('<RolesTeamsPage> — Availability', () => {
     await user.click(cells[0]!);
 
     expect(await screen.findByText('Calendario assegnato')).toBeInTheDocument();
-    expect(await screen.findByText('Disponibilità effettiva')).toBeInTheDocument();
+    expect(await screen.findByText('Ore disponibili')).toBeInTheDocument();
   });
 
   it('opens the calendar picker from the name label', async () => {

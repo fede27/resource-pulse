@@ -42,7 +42,7 @@ function capturePlanCommands(bodies: CapturedCommand[]) {
 
 async function expandAcme(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByText('Portale ACME');
-  await user.click(await screen.findByRole('button', { name: /Espandi\/chiudi/ }));
+  await user.click(await screen.findByRole('button', { name: /Mostra o nascondi/ }));
   await screen.findByText('Luca Ferri');
 }
 
@@ -70,7 +70,7 @@ describe('<ProjectsPage>', () => {
     renderWithProviders(<ProjectsPage />);
 
     await screen.findByText('Portale ACME');
-    await user.click(await screen.findByRole('button', { name: /Espandi\/chiudi/ }));
+    await user.click(await screen.findByRole('button', { name: /Mostra o nascondi/ }));
 
     expect(await screen.findByText('Luca Ferri')).toBeInTheDocument();
     // The uncovered demand appears as a lane (label + bar → at least twice).
@@ -86,10 +86,10 @@ describe('<ProjectsPage>', () => {
 
     await user.click(await screen.findByText('Portale ACME'));
 
-    expect(await screen.findByText('Ispettore')).toBeInTheDocument();
-    expect(await screen.findByText('Righe di domanda · 2')).toBeInTheDocument();
+    expect(await screen.findByText('Dettagli')).toBeInTheDocument();
+    expect(await screen.findByText('Domande · 2')).toBeInTheDocument();
     // Uncovered row surfaces the owner fallback (staffing manager).
-    expect(screen.getByText(/Scoperta · Owner: Staffing manager/)).toBeInTheDocument();
+    expect(screen.getByText(/Scoperta · Responsabile: nessuno/)).toBeInTheDocument();
     // Hours are the hero: required/covered/uncovered mini cards.
     expect(screen.getByText('Richieste')).toBeInTheDocument();
     expect(screen.getByText('400h')).toBeInTheDocument(); // 340 + 60
@@ -117,7 +117,7 @@ describe('<ProjectsPage>', () => {
     await screen.findByText('Portale ACME');
     await user.click(screen.getByRole('button', { name: /Nuovo progetto/ }));
     expect(
-      await screen.findByText('La timeline resta visibile e interattiva dietro il pannello.'),
+      await screen.findByText('Puoi continuare a consultare i progetti mentre compili.'),
     ).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Nome del progetto'), 'Rollout CRM');
@@ -198,7 +198,7 @@ describe('<ProjectsPage>', () => {
 
     // The domain requires a reason: an empty submit stays in the modal.
     await user.click(screen.getByRole('button', { name: 'Sospendi' }));
-    expect(await screen.findByText('Il motivo è obbligatorio.')).toBeInTheDocument();
+    expect(await screen.findByText('Scrivi un motivo.')).toBeInTheDocument();
     expect(reasons).toHaveLength(0);
 
     await user.type(screen.getByLabelText('Motivo'), 'Budget in revisione');
@@ -246,10 +246,10 @@ describe('<ProjectsPage>', () => {
 
     // findAll: the confirm title is rendered twice (visible + aria node).
     expect(
-      (await screen.findAllByText('Retrocedere il commitment di «Portale ACME»?')).length,
+      (await screen.findAllByText('Abbassare il commitment di «Portale ACME»?')).length,
     ).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/3 allocazioni Hard/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Conferma e retrocedi' }));
+    expect(screen.getByText(/Torneranno provvisorie: 3/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Abbassa il commitment' }));
 
     expect(
       await screen.findByText('Commitment di «Portale ACME» aggiornato', undefined, { timeout: 5000 }),
@@ -299,9 +299,9 @@ describe('<ProjectsPage>', () => {
 
     await expandAcme(user);
     await user.click(screen.getByLabelText('Azioni copertura'));
-    await user.click(await screen.findByText('Promuovi a Hard'));
+    await user.click(await screen.findByText('Conferma copertura'));
 
-    expect((await screen.findAllByText(/una copertura non può diventare Hard/)).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText(/non puoi ancora confermare le coperture/)).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Il commitment del progetto è «Pianificato»/)).toBeInTheDocument();
     expect(bodies).toHaveLength(0);
   });
@@ -315,10 +315,10 @@ describe('<ProjectsPage>', () => {
 
     await expandAcme(user);
     await user.click(screen.getByLabelText('Azioni copertura'));
-    await user.click(await screen.findByText('Riporta a Tentative'));
+    await user.click(await screen.findByText('Riporta a provvisoria'));
 
     expect(
-      await screen.findByText('Copertura riportata a Tentative', undefined, { timeout: 5000 }),
+      await screen.findByText('La copertura è di nuovo provvisoria', undefined, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toMatchObject({ kind: 'changeStatus', id: 'a-luca', status: AllocationStatus.Tentative });
@@ -450,7 +450,7 @@ describe('<ProjectsPage>', () => {
     seedProjectsBoard({ projects: [] });
     renderWithProviders(<ProjectsPage />);
 
-    expect(await screen.findByText('Nessun progetto corrisponde ai filtri')).toBeInTheDocument();
+    expect(await screen.findByText('Nessun progetto trovato')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Azzera filtri/ })).toBeInTheDocument();
   });
 

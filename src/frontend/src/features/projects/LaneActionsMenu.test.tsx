@@ -82,9 +82,9 @@ describe('<LaneActionsMenu>', () => {
     );
     await user.click(screen.getByLabelText('Azioni copertura'));
 
-    expect(await screen.findByText('Riporta a Tentative')).toBeInTheDocument();
-    expect(screen.queryByText('Promuovi a Hard')).not.toBeInTheDocument();
-    expect(screen.getByText('Riassegna…')).toBeInTheDocument();
+    expect(await screen.findByText('Riporta a provvisoria')).toBeInTheDocument();
+    expect(screen.queryByText('Conferma copertura')).not.toBeInTheDocument();
+    expect(screen.getByText('Assegna a un’altra persona…')).toBeInTheDocument();
     expect(screen.getByText('Sposta su un\'altra domanda…')).toBeInTheDocument();
     expect(screen.getByText('Rimuovi copertura')).toBeInTheDocument();
   });
@@ -94,8 +94,8 @@ describe('<LaneActionsMenu>', () => {
       <LaneActionsMenu target={{ kind: 'person', block: makeBlock(false), project: makeProject() }} onAction={vi.fn()} />,
     );
     await user.click(screen.getByLabelText('Azioni copertura'));
-    expect(await screen.findByText('Promuovi a Hard')).toBeInTheDocument();
-    expect(screen.queryByText('Riporta a Tentative')).not.toBeInTheDocument();
+    expect(await screen.findByText('Conferma copertura')).toBeInTheDocument();
+    expect(screen.queryByText('Riporta a provvisoria')).not.toBeInTheDocument();
   });
 
   it('person lane: clicking an item dispatches the matching action', async () => {
@@ -106,7 +106,7 @@ describe('<LaneActionsMenu>', () => {
       <LaneActionsMenu target={{ kind: 'person', block, project }} onAction={onAction} />,
     );
     await user.click(screen.getByLabelText('Azioni copertura'));
-    await user.click(await screen.findByText('Riassegna…'));
+    await user.click(await screen.findByText('Assegna a un’altra persona…'));
     expect(onAction).toHaveBeenCalledWith({ kind: 'reassign', block, project });
   });
 
@@ -120,11 +120,11 @@ describe('<LaneActionsMenu>', () => {
     );
     await user.click(screen.getByLabelText('Azioni copertura'));
 
-    expect(await screen.findByText('Inizio: segui la fase')).toBeInTheDocument();
-    expect(screen.getByText('Fine: fissa a questa data')).toBeInTheDocument();
-    expect(screen.queryByText('Fine: segui la fase')).not.toBeInTheDocument();
+    expect(await screen.findByText('Inizio: segui le date del progetto o della fase')).toBeInTheDocument();
+    expect(screen.getByText('Fine: tieni fissa questa data')).toBeInTheDocument();
+    expect(screen.queryByText('Fine: segui le date del progetto o della fase')).not.toBeInTheDocument();
 
-    await user.click(screen.getByText('Inizio: segui la fase'));
+    await user.click(screen.getByText('Inizio: segui le date del progetto o della fase'));
     expect(onAction).toHaveBeenCalledWith({ kind: 'follow', edge: 'start', block, project });
   });
 

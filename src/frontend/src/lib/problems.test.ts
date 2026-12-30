@@ -54,19 +54,19 @@ describe('problemMessage', () => {
 
   it('translates enum pieces and dates', () => {
     expect(problemMessage(t, { code: ProblemCode.PlannedDateFollowed, args: ARGS['planned-date-followed'] })).toBe(
-      'La data di inizio di «Analisi» non si può togliere: la seguono 4 bordi di copertura. Fissali prima, poi riprova.',
+      'Non puoi togliere la data di inizio di «Analisi»: alcune coperture la seguono (4). Prima rendi fisse le loro date, poi riprova.',
     );
     expect(
       problemMessage(t, { code: ProblemCode.FollowWouldInvertCoverage, args: ARGS['follow-would-invert-coverage'] }),
     ).toContain('(1 giu 2026 – 10 giu 2026)');
     expect(problemMessage(t, { code: ProblemCode.ProjectRootClosed, args: ARGS['project-root-closed'] })).toBe(
-      'Il progetto «Portale» è annullato: il suo piano non si modifica più.',
+      'Il progetto «Portale» è annullato: non puoi più modificarne il piano.',
     );
   });
 
   it('lists only what holds a node, and only what the server counted', () => {
     expect(problemMessage(t, { code: ProblemCode.NodeInUse, args: ARGS['node-in-use'] })).toBe(
-      'Non si può eliminare «Portale», che porta ancora domande: 1, coperture: 3. Toglili prima, poi riprova.',
+      'Non puoi ancora eliminare «Portale»: contiene domande: 1, coperture: 3. Prima elimina questi elementi, poi riprova.',
     );
   });
 });

@@ -85,22 +85,22 @@ describe('<BoardInspector>', () => {
   it('project target: coverage face reconciles demand in hours', async () => {
     renderInspector({ kind: 'project', project });
 
-    expect(await screen.findByText('Righe di domanda · 3')).toBeInTheDocument();
+    expect(await screen.findByText('Domande · 3')).toBeInTheDocument();
     // Targeted demand numbers.
     expect(screen.getByText('340h')).toBeInTheDocument();
     // Uncovered row falls back to the staffing-manager owner.
-    expect(screen.getByText(/Scoperta · Owner: Staffing manager/)).toBeInTheDocument();
+    expect(screen.getByText(/Scoperta · Responsabile: nessuno/)).toBeInTheDocument();
     // Best-effort row: consumption without a target, never a fake gap.
-    expect(screen.getByText(/48h consumate · nessun target/)).toBeInTheDocument();
-    expect(screen.getByText('inferita')).toBeInTheDocument();
+    expect(screen.getByText(/48h coperte/)).toBeInTheDocument();
+    expect(screen.getByText('creata in automatico')).toBeInTheDocument();
     // Mismatch is surfaced, not rewritten.
-    expect(screen.getAllByText('storto').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('altro ruolo').length).toBeGreaterThanOrEqual(1);
   });
 
   it('project target: utilization face lists people at their hard peak', async () => {
     renderInspector({ kind: 'project', project });
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'Utilizzo · %' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Carico · %' }));
 
     expect(await screen.findByText('Persone · 2')).toBeInTheDocument();
     expect(screen.getAllByText('120%').length).toBeGreaterThanOrEqual(1);
@@ -111,12 +111,12 @@ describe('<BoardInspector>', () => {
     renderInspector({ kind: 'person', project, resourceId: block.resourceId, block });
 
     expect(await screen.findByText('Su questo progetto')).toBeInTheDocument();
-    expect(screen.getByText('Composizione del picco')).toBeInTheDocument();
+    expect(screen.getByText('Il momento di maggior carico')).toBeInTheDocument();
     expect(screen.getByText('Migrazione BETA')).toBeInTheDocument();
     expect(screen.getByText(/120% · picco/)).toBeInTheDocument();
     expect(screen.getByText('Sovraccarico al picco')).toBeInTheDocument();
     // Giulia's tentative block is NOT Luca's — no tentative note for Luca.
-    expect(screen.queryByText(/non conteggiato/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ancora provvisoria/)).not.toBeInTheDocument();
   });
 
   it('hole target: the coverage face is that one role, not the whole project', async () => {
@@ -129,8 +129,8 @@ describe('<BoardInspector>', () => {
     expect(screen.getAllByText(`${Math.round(hole.requiredH!)}h`)).toHaveLength(2);
     expect(screen.getByText('Cosa fare')).toBeInTheDocument();
     // The project's reconciliation is not on this face.
-    expect(screen.queryByText(/Righe di domanda/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/consumate · nessun target/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Domande ·/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Senza ore stabilite/)).not.toBeInTheDocument();
   });
 
   it('hole target: covering starts from here, and the project is one link away', async () => {
@@ -148,8 +148,8 @@ describe('<BoardInspector>', () => {
   it('hole target: utilization face explains there is no profile', async () => {
     renderInspector({ kind: 'hole', project, demand: project.holes[0]! });
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'Utilizzo · %' }));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Carico · %' }));
 
-    expect(await screen.findByText(/nessun utilizzo da mostrare/)).toBeInTheDocument();
+    expect(await screen.findByText(/non c’è un carico da mostrare/)).toBeInTheDocument();
   });
 });

@@ -107,7 +107,7 @@ describe('LoginPage', () => {
     const { user } = renderWithProviders(<LoginPage />);
     await signIn(user);
 
-    expect(await screen.findByText('Serve un altro fattore')).toBeInTheDocument();
+    expect(await screen.findByText('Verifica aggiuntiva non supportata')).toBeInTheDocument();
   });
 
   // One sentence for every credential failure — the server never tells the page

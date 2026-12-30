@@ -13,7 +13,7 @@ describe('<TimeFenceCard>', () => {
   it('renders a valid fence and starts clean', async () => {
     renderWithProviders(<TimeFenceCard committed={committed} />);
     expect(await screen.findByRole('button', { name: 'Salva' })).toBeDisabled();
-    expect(screen.queryByText('frozen deve essere < slushy')).not.toBeInTheDocument();
+    expect(screen.queryByText('frozen deve finire prima di slushy')).not.toBeInTheDocument();
   });
 
   it('flags frozen ≥ slushy as invalid', async () => {
@@ -23,7 +23,7 @@ describe('<TimeFenceCard>', () => {
     await user.clear(frozenValue);
     await user.type(frozenValue, '20'); // 20 weeks = 140d > 60d
 
-    expect(screen.getByText('frozen deve essere < slushy')).toBeInTheDocument();
+    expect(screen.getByText('frozen deve finire prima di slushy')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Salva' })).toBeDisabled();
   });
 

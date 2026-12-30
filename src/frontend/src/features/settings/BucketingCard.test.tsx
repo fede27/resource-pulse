@@ -11,7 +11,7 @@ describe('<BucketingCard>', () => {
     renderWithProviders(<BucketingCard committed={valid} />);
     expect(await screen.findByRole('button', { name: 'Salva' })).toBeDisabled();
     expect(
-      screen.queryByText('Primaria e secondaria devono essere diverse.'),
+      screen.queryByText('Scegli due viste diverse.'),
     ).not.toBeInTheDocument();
   });
 
@@ -22,7 +22,7 @@ describe('<BucketingCard>', () => {
       />,
     );
     expect(
-      screen.getByText('Primaria e secondaria devono essere diverse.'),
+      screen.getByText('Scegli due viste diverse.'),
     ).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Salva' })).toBeDisabled();
   });
@@ -31,7 +31,7 @@ describe('<BucketingCard>', () => {
     const { user } = renderWithProviders(<BucketingCard committed={valid} />);
 
     // The primary segmented lives next to its field label.
-    const primary = screen.getByText('Granularità primaria').parentElement!;
+    const primary = screen.getByText('Vista iniziale').parentElement!;
     await user.click(within(primary).getByText('Giorno'));
 
     expect(screen.getByText('Modifiche non salvate')).toBeInTheDocument();
@@ -39,6 +39,6 @@ describe('<BucketingCard>', () => {
     expect(save).toBeEnabled();
 
     await user.click(save);
-    expect(await screen.findByText('Granularità salvata')).toBeInTheDocument();
+    expect(await screen.findByText('Vista predefinita salvata')).toBeInTheDocument();
   });
 });

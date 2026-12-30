@@ -23,7 +23,7 @@ describe('<CommitmentPolicyCard>', () => {
     await user.click(boxes[2]!); // uncheck Committed
     await user.click(boxes[3]!); // uncheck Critical
     expect(
-      screen.getByText("Seleziona almeno un livello: l'insieme non può essere vuoto."),
+      screen.getByText('Scegli almeno un livello.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salva' })).toBeDisabled();
   });
@@ -37,6 +37,6 @@ describe('<CommitmentPolicyCard>', () => {
     expect(save).toBeEnabled();
 
     await user.click(save);
-    expect(await screen.findByText('Policy di commitment salvata')).toBeInTheDocument();
+    expect(await screen.findByText('Livelli di commitment salvati')).toBeInTheDocument();
   });
 });

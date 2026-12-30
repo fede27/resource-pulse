@@ -64,9 +64,9 @@ describe('<DayPatternEditor>', () => {
     const onCopyDay = vi.fn();
     const { user } = setup({ onCopyDay });
     // Monday is the only day with windows → its copy trigger is the first.
-    const copyTriggers = screen.getAllByTitle(/Applica il pattern/);
+    const copyTriggers = screen.getAllByTitle(/Copia questi orari/);
     await user.click(copyTriggers[0]!);
-    await user.click(await screen.findByText('Applica a Lun–Ven'));
+    await user.click(await screen.findByText('Copia su Lun–Ven'));
     // Source = Monday (1), targets = Tue..Fri (2,3,4,5), scoped to the today view.
     expect(onCopyDay).toHaveBeenCalledWith(1, [2, 3, 4, 5], 'today');
   });
@@ -78,7 +78,7 @@ describe('<DayPatternEditor>', () => {
     expect(screen.queryByRole('button', { name: '09:00–13:00' })).not.toBeInTheDocument();
     // Add/copy stay available so a future pattern can be planned across days.
     expect(screen.getAllByRole('button', { name: /fascia/ }).length).toBeGreaterThan(0);
-    expect(screen.getAllByTitle(/Applica il pattern/).length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle(/Copia questi orari/).length).toBeGreaterThan(0);
     // The future pill opens inspect-first (no Save until Modifica).
     await user.click(screen.getByRole('button', { name: '14:00–18:00' }));
     expect(await screen.findByRole('button', { name: /Modifica/ })).toBeInTheDocument();
@@ -89,9 +89,9 @@ describe('<DayPatternEditor>', () => {
     const onCopyDay = vi.fn();
     const { user } = setup({ windows: [futureWindow], view: 'future', onCopyDay });
     // Monday holds the only future window → its copy trigger is the first.
-    const copyTriggers = screen.getAllByTitle(/Applica il pattern/);
+    const copyTriggers = screen.getAllByTitle(/Copia questi orari/);
     await user.click(copyTriggers[0]!);
-    await user.click(await screen.findByText('Applica a Lun–Ven'));
+    await user.click(await screen.findByText('Copia su Lun–Ven'));
     expect(onCopyDay).toHaveBeenCalledWith(1, [2, 3, 4, 5], 'future');
   });
 });

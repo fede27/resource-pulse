@@ -24,7 +24,7 @@ describe('<CalendarDetail>', () => {
   it('renders the calendar header with a set-as-default action for a non-default calendar', async () => {
     renderWithProviders(<CalendarDetail calendar={calendar} onDeleted={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Standard' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: /Imposta come default/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Imposta come predefinito/ })).toBeInTheDocument();
   });
 
   it('renames the calendar', async () => {

@@ -56,8 +56,8 @@ describe('<CoverPopover>', () => {
 
     expect(await screen.findByText('Domande scoperte · Dev senior')).toBeInTheDocument();
     expect(await screen.findByText('Portale ACME')).toBeInTheDocument();
-    expect(screen.getByText('40h scoperte · Dev senior')).toBeInTheDocument();
-    expect(screen.getByText('best-effort · Dev senior')).toBeInTheDocument();
+    expect(screen.getByText('40h da coprire · Dev senior')).toBeInTheDocument();
+    expect(screen.getByText('senza ore stabilite · Dev senior')).toBeInTheDocument();
   });
 
   it('covers a demand through the plan-command envelope with the kind discriminator', async () => {
@@ -128,9 +128,9 @@ describe('<CoverPopover>', () => {
     await user.click(await screen.findByRole('button', { name: /Portale ACME/ }));
 
     expect(
-      await screen.findByText('Più domande scoperte su progetto e ruolo — scegli quale coprire'),
+      await screen.findByText('Questo progetto ha più domande scoperte per lo stesso ruolo. Quale vuoi coprire?'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Domanda con target 40h')).toBeInTheDocument();
-    expect(screen.getByText('Domanda best-effort')).toBeInTheDocument();
+    expect(screen.getByText('Domanda da 40h')).toBeInTheDocument();
+    expect(screen.getByText('Domanda senza ore stabilite')).toBeInTheDocument();
   });
 });

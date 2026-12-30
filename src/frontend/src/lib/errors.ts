@@ -11,7 +11,7 @@ export function useApiError(): ApiErrorReporter {
   const { message } = App.useApp();
   const { t } = useTranslation();
 
-  return (error, fallback = 'Si è verificato un errore') => {
+  return (error, fallback = t('common.errorGeneric')) => {
     if (error instanceof AxiosError && error.response?.data) {
       const pd = error.response.data as ProblemDetails;
 

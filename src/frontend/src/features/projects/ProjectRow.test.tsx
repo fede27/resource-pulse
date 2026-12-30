@@ -99,27 +99,27 @@ describe('<ProjectRow> — boundaries and the node move', () => {
   it('a following block is silent; a pinned edge carries the mark', () => {
     renderRow(project([block({ id: 'b1' }), block({ id: 'b2', resourceId: 'elena', endFollows: false })]));
 
-    expect(screen.getAllByTitle('Fine fissata: non segue il nodo')).toHaveLength(1);
-    expect(screen.queryByTitle('Inizio fissato: non segue il nodo')).not.toBeInTheDocument();
+    expect(screen.getAllByTitle('Data di fine fissa: non cambia se sposti il progetto o la fase')).toHaveLength(1);
+    expect(screen.queryByTitle('Data di inizio fissa: non cambia se sposti il progetto o la fase')).not.toBeInTheDocument();
   });
 
   it('the phase carries the count of boundaries that follow it', () => {
     renderRow(project([block({})]));
-    expect(screen.getByTitle('2 bordi di copertura seguono questo nodo')).toHaveTextContent('2');
+    expect(screen.getByTitle('Date di copertura che si spostano insieme a queste: 2')).toHaveTextContent('2');
   });
 
   it('every node has a grip on each edge — the root and its phases', () => {
     renderRow(project([block({})]));
-    expect(screen.getByRole('separator', { name: 'Sposta fine di Fase 2' })).toBeInTheDocument();
-    expect(screen.getByRole('separator', { name: 'Sposta inizio di Fase 2' })).toBeInTheDocument();
-    expect(screen.getByRole('separator', { name: 'Sposta fine di Gara Sanità' })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Sposta la fine di Fase 2' })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Sposta l’inizio di Fase 2' })).toBeInTheDocument();
+    expect(screen.getByRole('separator', { name: 'Sposta la fine di Gara Sanità' })).toBeInTheDocument();
   });
 
   it('nudging a grip hands over the gesture: one edge moved, the other untouched', () => {
     const onReplan = vi.fn();
     renderRow(project([block({})]), { onReplan });
 
-    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta fine di Fase 2' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta la fine di Fase 2' }), { key: 'ArrowRight' });
 
     expect(onReplan).toHaveBeenCalledWith({
       projectId: 'p1',
@@ -137,7 +137,7 @@ describe('<ProjectRow> — boundaries and the node move', () => {
     const onReplan = vi.fn();
     renderRow(project([block({})]), { onReplan });
 
-    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta inizio di Fase 2' }), {
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta l’inizio di Fase 2' }), {
       key: 'ArrowLeft',
       shiftKey: true,
     });
@@ -147,7 +147,7 @@ describe('<ProjectRow> — boundaries and the node move', () => {
 
   it('a project ending on the last day of the window keeps its grip inside the timeline', () => {
     renderRow(project([block({})], { to: '2026-10-31' }));
-    const grip = screen.getByRole('separator', { name: 'Sposta fine di Gara Sanità' });
+    const grip = screen.getByRole('separator', { name: 'Sposta la fine di Gara Sanità' });
     expect(parseFloat(grip.style.left)).toBeLessThanOrEqual(geo.contentW - 10);
   });
 
@@ -166,7 +166,7 @@ describe('<ProjectRow> — boundaries and the node move', () => {
     const hole: DemandRow = { ...demand([]), demandId: 'd9', nodeId: 'f2', roleName: 'QA Engineer', uncovered: true };
     renderRow(project([], { demands: [hole], holes: [hole], people: [] }));
 
-    const bar = screen.getByTitle('34h scoperte nel range');
+    const bar = screen.getByTitle('34h da coprire nel periodo');
     expect(parseFloat(bar.style.left)).toBe(geo.xPx('2026-07-01'));
     expect(parseFloat(bar.style.width)).toBe(geo.wPxInclusive('2026-07-01', '2026-08-30'));
     expect(screen.getByText(/Fase 2 ·/)).toBeInTheDocument();
@@ -176,7 +176,7 @@ describe('<ProjectRow> — boundaries and the node move', () => {
     const hole: DemandRow = { ...demand([]), demandId: 'd9', nodeId: 'p1', roleName: 'PM', uncovered: true };
     renderRow(project([], { demands: [hole], holes: [hole], people: [] }));
 
-    expect(parseFloat(screen.getByTitle('34h scoperte nel range').style.left)).toBe(geo.xPx('2026-06-01'));
+    expect(parseFloat(screen.getByTitle('34h da coprire nel periodo').style.left)).toBe(geo.xPx('2026-06-01'));
   });
 
   it('a phase cannot be pushed past the end of its project', () => {
@@ -184,7 +184,7 @@ describe('<ProjectRow> — boundaries and the node move', () => {
     const tight = project([block({})], { to: '2026-08-30' });
     renderRow(tight, { onReplan });
 
-    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta fine di Fase 2' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta la fine di Fase 2' }), { key: 'ArrowRight' });
 
     // Clamped back onto its own date: the gesture is a no-op the page drops.
     expect(onReplan.mock.calls[0]![0]).toMatchObject({ newTo: '2026-08-30' });
@@ -195,7 +195,7 @@ describe('<ProjectRow> — boundaries and the node move', () => {
     const tight = project([block({})], { to: '2026-08-30' });
     renderRow(tight, { onReplan });
 
-    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta fine di Gara Sanità' }), { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByRole('separator', { name: 'Sposta la fine di Gara Sanità' }), { key: 'ArrowLeft' });
 
     expect(onReplan.mock.calls[0]![0]).toMatchObject({ nodeId: 'p1', newTo: '2026-08-30' });
   });
@@ -222,13 +222,13 @@ describe('<ProjectRow> — boundaries and the node move', () => {
     renderRow(project([block({})]), {
       availabilityOf: () => ({ from: null, until: '2026-07-31' }),
     });
-    expect(screen.getByTitle('Oltre la disponibilità dichiarata')).toBeInTheDocument();
+    expect(screen.getByTitle('In questi giorni la persona non è più disponibile')).toBeInTheDocument();
   });
 
   it('a block inside the availability is not marked', () => {
     renderRow(project([block({})]), {
       availabilityOf: () => ({ from: null, until: '2026-12-31' }),
     });
-    expect(screen.queryByTitle('Oltre la disponibilità dichiarata')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('In questi giorni la persona non è più disponibile')).not.toBeInTheDocument();
   });
 });

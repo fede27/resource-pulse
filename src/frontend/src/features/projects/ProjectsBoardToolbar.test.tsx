@@ -35,7 +35,7 @@ describe('<ProjectsBoardToolbar>', () => {
     expect(screen.getByText(/progetti/)).toBeInTheDocument();
     expect(screen.getByText(/di 5/)).toBeInTheDocument();
     // Default filters hide closed projects → the lifecycle chip is visible.
-    expect(screen.getByText(/Ciclo:/)).toBeInTheDocument();
+    expect(screen.getByText(/Stato:/)).toBeInTheDocument();
   });
 
   it('renders one chip per active facet and removes it on close', async () => {
@@ -51,16 +51,16 @@ describe('<ProjectsBoardToolbar>', () => {
     const user = userEvent.setup();
     renderWithProviders(<ProjectsBoardToolbar {...props} />);
 
-    expect(screen.getByText('Di cui sono owner')).toBeInTheDocument();
-    expect(screen.getByText('Miei ruoli scoperti')).toBeInTheDocument();
-    expect(screen.getByText('Solo con attività nel range')).toBeInTheDocument();
+    expect(screen.getByText('Sono responsabile')).toBeInTheDocument();
+    expect(screen.getByText('Ruoli che devo coprire io')).toBeInTheDocument();
+    expect(screen.getByText('Solo con attività nel periodo')).toBeInTheDocument();
     expect(screen.getByText('Luca Ferri')).toBeInTheDocument();
     expect(screen.getByText('Ruolo: Grafico')).toBeInTheDocument();
-    expect(screen.getByText('Provenienza: Proposto')).toBeInTheDocument();
+    expect(screen.getByText('Commitment: Proposto')).toBeInTheDocument();
     expect(screen.getByText('Sostenibilità: Scoperto')).toBeInTheDocument();
 
     // Removing the owner chip patches only that facet.
-    const chip = screen.getByText('Di cui sono owner').closest('.ant-tag')!;
+    const chip = screen.getByText('Sono responsabile').closest('.ant-tag')!;
     await user.click(chip.querySelector('.ant-tag-close-icon')!);
     expect(props.onFiltersChange).toHaveBeenCalledWith(
       expect.objectContaining({ mineOwner: false }),
@@ -73,9 +73,9 @@ describe('<ProjectsBoardToolbar>', () => {
     renderWithProviders(<ProjectsBoardToolbar {...props} />);
 
     await user.click(screen.getByRole('button', { name: /Filtri/ }));
-    expect(await screen.findByText('Ciclo di vita')).toBeInTheDocument();
+    expect(await screen.findByText('Stato')).toBeInTheDocument();
 
-    await user.click(screen.getByText('Di cui sono owner (PM)'));
+    await user.click(screen.getByText('Progetti di cui sono responsabile'));
     expect(props.onFiltersChange).toHaveBeenCalledWith(
       expect.objectContaining({ mineOwner: true }),
     );

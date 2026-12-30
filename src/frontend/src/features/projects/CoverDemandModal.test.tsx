@@ -130,7 +130,7 @@ describe('<CoverDemandModal>', () => {
     expect(screen.getByText(/2 nov – 27 nov 2026 · 160 h richieste/)).toBeInTheDocument();
     // Nobody picked yet: this dialog adds nothing and everything is open.
     expect(screen.getByText('questa copertura 0 h')).toBeInTheDocument();
-    expect(screen.getByText('resta scoperto').parentElement).toHaveTextContent('resta scoperto 160 h');
+    expect(screen.getByText('ancora da coprire').parentElement).toHaveTextContent('ancora da coprire 160 h');
     expect(screen.getByRole('button', { name: 'Copri 0 h' })).toBeDisabled();
   });
 
@@ -153,7 +153,7 @@ describe('<CoverDemandModal>', () => {
     await pick(user, 0, /Davide Moretti/);
 
     expect(await screen.findByText('= 100%')).toBeInTheDocument();
-    expect(screen.getByText("Davide c'è 20 giorni: 160 h di capacità nel periodo, 112 h libere.")).toBeInTheDocument();
+    expect(screen.getByText('Davide lavora 20 giorni nel periodo: 160 h in tutto, 112 h ancora libere.')).toBeInTheDocument();
     // Week 45: 50% elsewhere → 150% with this coverage.
     const first = screen.getByText(/sett\. 45/).parentElement!;
     expect(within(first).getByText('50%')).toBeInTheDocument();
@@ -166,10 +166,10 @@ describe('<CoverDemandModal>', () => {
     await screen.findByText('DevOps Engineer su «Test 01»');
     await pick(user, 0, /Davide Moretti/);
 
-    await user.click(await screen.findByText('Ore libere · 112 h'));
+    await user.click(await screen.findByText('Tutte le sue ore libere · 112 h'));
 
     expect(screen.getByText('= 70%')).toBeInTheDocument();
-    expect(screen.getByText('resta scoperto').parentElement).toHaveTextContent('resta scoperto 48 h');
+    expect(screen.getByText('ancora da coprire').parentElement).toHaveTextContent('ancora da coprire 48 h');
     const first = screen.getByText(/sett\. 45/).parentElement!;
     expect(within(first).getByText('120%')).toBeInTheDocument();
     const last = screen.getByText(/sett\. 48/).parentElement!;
@@ -184,7 +184,7 @@ describe('<CoverDemandModal>', () => {
     expect(await screen.findByText('= 133,3%')).toBeInTheDocument();
     const holiday = screen.getByText(/sett\. 47/).parentElement!;
     expect(within(holiday).getAllByText('—')).toHaveLength(2);
-    expect(within(holiday).getByText('capacità zero')).toBeInTheDocument();
+    expect(within(holiday).getByText('non disponibile')).toBeInTheDocument();
   });
 
   it('flipping to quota keeps the quantity and sends a percentage', async () => {
@@ -192,9 +192,9 @@ describe('<CoverDemandModal>', () => {
     const { user } = renderModal(onSubmit);
     await screen.findByText('DevOps Engineer su «Test 01»');
     await pick(user, 0, /Davide Moretti/);
-    await user.click(await screen.findByText('Ore libere · 112 h'));
+    await user.click(await screen.findByText('Tutte le sue ore libere · 112 h'));
 
-    await user.click(screen.getByText('Quota %'));
+    await user.click(screen.getByText('% del tempo'));
 
     expect(await screen.findByText('= 112 h')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copri 112 h' }));
@@ -206,14 +206,14 @@ describe('<CoverDemandModal>', () => {
     const { user } = renderModal(onSubmit);
     await screen.findByText('DevOps Engineer su «Test 01»');
     await pick(user, 0, /Davide Moretti/);
-    await user.click(await screen.findByText('Ore libere · 112 h'));
+    await user.click(await screen.findByText('Tutte le sue ore libere · 112 h'));
 
     // The link names what the first person leaves open, and the new row starts from it.
-    await user.click(screen.getByRole('button', { name: /Aggiungi persona · resta scoperto 48 h/ }));
+    await user.click(screen.getByRole('button', { name: /Aggiungi persona · ancora 48 h da coprire/ }));
     await pick(user, 1, /Paolo Ricci/);
 
     expect(await screen.findByText('= 30%')).toBeInTheDocument();
-    expect(screen.getByText('resta scoperto').parentElement).toHaveTextContent('resta scoperto 0 h');
+    expect(screen.getByText('ancora da coprire').parentElement).toHaveTextContent('ancora da coprire 0 h');
     await user.click(screen.getByRole('button', { name: 'Crea 2 coperture · 160 h' }));
     expect(onSubmit).toHaveBeenCalledWith([
       { resourceId: 'davide', hours: 112, percent: null },
@@ -230,8 +230,8 @@ describe('<CoverDemandModal>', () => {
     await user.clear(hours);
     await user.type(hours, '180');
 
-    expect(await screen.findByText('oltre la richiesta')).toBeInTheDocument();
-    expect(screen.getByText('oltre la richiesta').parentElement).toHaveTextContent('oltre la richiesta 20 h');
+    expect(await screen.findByText('in più del richiesto')).toBeInTheDocument();
+    expect(screen.getByText('in più del richiesto').parentElement).toHaveTextContent('in più del richiesto 20 h');
     expect(screen.getByRole('button', { name: 'Copri 180 h' })).toBeEnabled();
   });
 });

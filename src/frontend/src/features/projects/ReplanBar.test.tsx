@@ -105,13 +105,13 @@ describe('<ReplanBar>', () => {
     const { user } = renderBar({ phase: 'pending', gesture, result, changes }, { onAccept });
 
     expect(screen.getByText('Fase 2 · Build: fine 30 ago → 9 set (+10 gg)')).toBeInTheDocument();
-    expect(screen.getByText('2 coperture seguono la fine')).toBeInTheDocument();
+    expect(screen.getByText('cambia la fine di 2 coperture')).toBeInTheDocument();
     expect(screen.getByText('Marco Rossi passa a Sovraccarico')).toBeInTheDocument();
     expect(screen.getByText(/anche su Intranet Regione/)).toBeInTheDocument();
-    expect(screen.getByText('Dev senior su Fase 2 risulta coperta')).toBeInTheDocument();
+    expect(screen.getByText('Dev senior su Fase 2: ora coperta')).toBeInTheDocument();
     expect(screen.getByText('33,6 h', { exact: false })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Allunga e accetta i 2 cambi' }));
+    await user.click(screen.getByRole('button', { name: 'Allunga e accetta le 2 modifiche' }));
     expect(onAccept).toHaveBeenCalledOnce();
   });
 
@@ -124,10 +124,10 @@ describe('<ReplanBar>', () => {
   it('pending: the account is one click away and lists what the bar leaves out', async () => {
     const { user } = renderBar({ phase: 'pending', gesture, result, changes });
 
-    await user.click(screen.getByRole('button', { name: 'Vedi il conto' }));
+    await user.click(screen.getByRole('button', { name: 'Vedi i dettagli' }));
 
-    expect(await screen.findByText('Il conto · Fase 2 · Build')).toBeInTheDocument();
-    expect(screen.getByText('Contenitore')).toBeInTheDocument();
+    expect(await screen.findByText('Cosa cambia · Fase 2 · Build')).toBeInTheDocument();
+    expect(screen.getByText('Coperture')).toBeInTheDocument();
     expect(screen.getAllByText('+51,2 h', { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByText('240 h richieste · coperte 206,4 h → 244,8 h')).toBeInTheDocument();
   });
@@ -139,7 +139,7 @@ describe('<ReplanBar>', () => {
     expect(screen.getByText('Fatto.')).toBeInTheDocument();
     expect(screen.getByText(/Fase 2 · Build: fine spostata al 9 set\./)).toBeInTheDocument();
     expect(screen.getByText(/2 coperture allungate di 10 giorni\./)).toBeInTheDocument();
-    expect(screen.getByText('Nessun cambio di fascia o di copertura.')).toBeInTheDocument();
+    expect(screen.getByText('Carico delle persone e ruoli coperti non cambiano.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Annulla' }));
     expect(onUndo).toHaveBeenCalledOnce();
@@ -147,12 +147,12 @@ describe('<ReplanBar>', () => {
 
   it('done after an accepted change: the receipt does not claim nothing changed', () => {
     renderBar({ phase: 'done', gesture, result, changes });
-    expect(screen.queryByText('Nessun cambio di fascia o di copertura.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Carico delle persone e ruoli coperti non cambiano.')).not.toBeInTheDocument();
   });
 
   it('a shortening is named as one', () => {
     const shorter = { ...gesture, newTo: '2026-08-16' };
     renderBar({ phase: 'pending', gesture: shorter, result, changes });
-    expect(screen.getByRole('button', { name: 'Accorcia e accetta i 2 cambi' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Accorcia e accetta le 2 modifiche' })).toBeInTheDocument();
   });
 });

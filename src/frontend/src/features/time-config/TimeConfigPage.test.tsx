@@ -65,7 +65,7 @@ describe('<TimeConfigPage>', () => {
 
     // Opening the create form reveals the inline closure editor.
     await user.click(screen.getByRole('button', { name: /Nuova chiusura/ }));
-    expect(screen.getByPlaceholderText(/Motivazione/)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/Motivo/)).toBeInTheDocument();
   });
 
   it('opens the inline create form on the calendars tab', async () => {

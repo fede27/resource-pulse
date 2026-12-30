@@ -18,7 +18,7 @@ describe('<BoardTimeFilter>', () => {
     const props = makeProps();
     const { user } = renderWithProviders(<BoardTimeFilter {...props} />);
 
-    expect(screen.getByText('Grana')).toBeInTheDocument();
+    expect(screen.getByText('Vista per')).toBeInTheDocument();
     await user.click(screen.getByText('Giorno'));
     expect(props.onGrainChange).toHaveBeenCalledWith('day');
     await user.click(screen.getByText('Mese'));

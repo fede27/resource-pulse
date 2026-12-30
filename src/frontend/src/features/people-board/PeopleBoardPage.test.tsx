@@ -22,7 +22,7 @@ describe('<PeopleBoardPage>', () => {
 
     // Header signal strip is present (bands from config: Healthy@0 / Over@100).
     expect(screen.getByText('in sovraccarico')).toBeInTheDocument();
-    expect(screen.getByText('sotto-utilizzati')).toBeInTheDocument();
+    expect(screen.getByText('poco impegnati')).toBeInTheDocument();
 
     // Luca's peak pill: 60% hard → Healthy band.
     await waitFor(() => expect(screen.getByText(/Healthy 60%/)).toBeInTheDocument());
@@ -34,12 +34,12 @@ describe('<PeopleBoardPage>', () => {
     renderWithProviders(<PeopleBoardPage />);
 
     await screen.findByText('Luca Ferri');
-    const toggles = await screen.findAllByRole('button', { name: /Espandi\/chiudi/ });
+    const toggles = await screen.findAllByRole('button', { name: /Mostra o nascondi/ });
     await user.click(toggles[0]!);
 
     // Lane label = the root project name resolved from the node catalogue.
     expect(await screen.findByText('Portale ACME')).toBeInTheDocument();
-    expect(screen.getByText('Capacità libera')).toBeInTheDocument();
+    expect(screen.getByText('Ore libere')).toBeInTheDocument();
   });
 
   it('filters people with the search box', async () => {
@@ -63,16 +63,16 @@ describe('<PeopleBoardPage>', () => {
     // Open via the person label (visible-range target).
     await user.click(await screen.findByText('Luca Ferri'));
 
-    expect(await screen.findByText('Ispettore persona')).toBeInTheDocument();
+    expect(await screen.findByText('Dettagli della persona')).toBeInTheDocument();
     // Revised inspector: the period selector answers "quando?" explicitly and
     // defaults to the current week ("Ora"), broken down by day.
     expect(await screen.findByText('Ora')).toBeInTheDocument();
     expect(screen.getByText('Tutto')).toBeInTheDocument();
-    expect(await screen.findByText('Distribuzione per giorno')).toBeInTheDocument();
+    expect(await screen.findByText('Carico per giorno')).toBeInTheDocument();
     // Composition row: ACME share of the average (hard-only by default), the
     // tentative BETA block is listed as a not-counted note.
     expect(await screen.findByText('Portale ACME')).toBeInTheDocument();
-    expect(screen.getByText(/30% Migrazione BETA.*non conteggiate/)).toBeInTheDocument();
+    expect(screen.getByText(/Non ancora confermate.*30% Migrazione BETA/)).toBeInTheDocument();
   });
 
   it('shows the coverage face with hours per project', async () => {
@@ -81,10 +81,10 @@ describe('<PeopleBoardPage>', () => {
     renderWithProviders(<PeopleBoardPage />);
 
     await user.click(await screen.findByText('Luca Ferri'));
-    await screen.findByText('Ispettore persona');
-    await user.click(screen.getByText('Copertura · ore'));
+    await screen.findByText('Dettagli della persona');
+    await user.click(screen.getByText('Progetti · ore'));
 
-    expect(await screen.findByText('Totale allocato')).toBeInTheDocument();
+    expect(await screen.findByText('Totale assegnato')).toBeInTheDocument();
     // Hours face always includes tentative rows, annotated.
     expect(await screen.findByText('Migrazione BETA')).toBeInTheDocument();
   });
@@ -100,7 +100,7 @@ describe('<PeopleBoardPage>', () => {
 
     // 60 hard + 30 tentative = 90% peak; the legend flips to the with-tent note.
     expect(await screen.findByText(/Healthy 90%/)).toBeInTheDocument();
-    expect(screen.getByText(/la cella conta hard \+ tentative/)).toBeInTheDocument();
+    expect(screen.getByText(/coperture confermate e provvisorie/)).toBeInTheDocument();
   });
 
   it('switches the metric to hours in the cells', async () => {
@@ -121,13 +121,13 @@ describe('<PeopleBoardPage>', () => {
     renderWithProviders(<PeopleBoardPage />);
 
     await screen.findByText('Luca Ferri');
-    const toggles = await screen.findAllByRole('button', { name: /Espandi\/chiudi/ });
+    const toggles = await screen.findAllByRole('button', { name: /Mostra o nascondi/ });
     await user.click(toggles[0]!);
 
-    await user.click(await screen.findByTitle(/Portale ACME · 60% · hard/));
+    await user.click(await screen.findByTitle(/Portale ACME · 60% · confermata/));
 
-    expect(await screen.findByText('Blocco')).toBeInTheDocument();
-    expect(await screen.findByText('Hard (confermato)')).toBeInTheDocument();
+    expect(await screen.findByText('Copertura')).toBeInTheDocument();
+    expect(await screen.findByText('Confermata')).toBeInTheDocument();
   });
 
   it('filters by band and shows the empty state when nothing matches', async () => {
@@ -139,7 +139,7 @@ describe('<PeopleBoardPage>', () => {
     // Config bands: Healthy@0 / Over@100 — nobody peaks ≥100 hard-only.
     await user.click(screen.getByRole('button', { name: /Over/ }));
 
-    expect(await screen.findByText('Nessuna persona nel filtro')).toBeInTheDocument();
+    expect(await screen.findByText('Nessuna persona trovata')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Azzera filtri' }));
     expect(await screen.findByText('Luca Ferri')).toBeInTheDocument();
   });
@@ -163,12 +163,12 @@ describe('<PeopleBoardPage>', () => {
     renderWithProviders(<PeopleBoardPage />);
 
     await screen.findByText('Luca Ferri');
-    const toggles = await screen.findAllByRole('button', { name: /Espandi\/chiudi/ });
+    const toggles = await screen.findAllByRole('button', { name: /Mostra o nascondi/ });
     await user.click(toggles[0]!);
 
     expect(await screen.findByText('Portale ACME')).toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByText('Capacità libera')).not.toBeInTheDocument(),
+      expect(screen.queryByText('Ore libere')).not.toBeInTheDocument(),
     );
   });
 });

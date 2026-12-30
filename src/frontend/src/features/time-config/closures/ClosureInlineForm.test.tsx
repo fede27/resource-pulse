@@ -19,7 +19,7 @@ describe('<ClosureInlineForm>', () => {
   it('submits a single-day closure with the trimmed reason', async () => {
     const onSubmit = vi.fn();
     const { user } = base({ onSubmit });
-    await user.type(screen.getByPlaceholderText(/Motivazione/), '  Ferie  ');
+    await user.type(screen.getByPlaceholderText(/Motivo/), '  Ferie  ');
     await user.click(screen.getByRole('button', { name: 'Aggiungi' }));
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0]![0]).toMatchObject({ reason: 'Ferie', kind: 'single' });
@@ -28,7 +28,7 @@ describe('<ClosureInlineForm>', () => {
   it('blocks submit and shows the required-reason error', async () => {
     const { props, user } = base();
     await user.click(screen.getByRole('button', { name: 'Aggiungi' }));
-    expect(await screen.findByText('La motivazione è obbligatoria')).toBeInTheDocument();
+    expect(await screen.findByText('Scrivi un motivo')).toBeInTheDocument();
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
 
@@ -36,7 +36,7 @@ describe('<ClosureInlineForm>', () => {
     const { user } = base();
     // The "→" separator + second picker only appear in range mode.
     expect(screen.queryByText('→')).not.toBeInTheDocument();
-    await user.click(screen.getByText('Intervallo'));
+    await user.click(screen.getByText('Più giorni'));
     expect(screen.getByText('→')).toBeInTheDocument();
   });
 

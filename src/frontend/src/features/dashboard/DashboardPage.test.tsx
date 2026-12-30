@@ -69,16 +69,16 @@ describe('DashboardPage', () => {
     // The reason is mandatory: the ranking decides what exists, so the row has to
     // say why it is here. The verdict line above states the same hours, hence
     // *All* — two mentions is the design, not a duplicate.
-    expect(screen.getAllByText(/40h scoperte/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/decisione frozen · owner Anna Bianchi/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Apri la copertura/ })).toBeInTheDocument();
+    expect(screen.getAllByText(/40h da coprire/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/responsabile: Anna Bianchi/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Vai al progetto/ })).toBeInTheDocument();
   });
 
   it('states the overflow instead of expanding past the budget', async () => {
     arrange(Array.from({ length: 10 }, (_, i) => gap({ id: `sig-${i}`, subjectId: `d-${i}` })));
     renderWithProviders(<DashboardPage />);
 
-    expect(await screen.findByText(/7 di 10/)).toBeInTheDocument();
+    expect(await screen.findByText(/7 più urgenti su 10/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /coda completa/i })).not.toBeInTheDocument();
   });
 
@@ -86,15 +86,15 @@ describe('DashboardPage', () => {
     arrange([], freshSweep);
     renderWithProviders(<DashboardPage />);
 
-    expect(await screen.findByText('Niente da triare')).toBeInTheDocument();
-    expect(screen.queryByText('Non abbiamo ancora guardato')).not.toBeInTheDocument();
+    expect(await screen.findByText('Niente da sistemare')).toBeInTheDocument();
+    expect(screen.queryByText('Il piano non è ancora stato controllato')).not.toBeInTheDocument();
   });
 
   it('says so when the detector has never run — an empty table is not a verdict', async () => {
     arrange([], { ...freshSweep, lastSweptAt: null, liveCount: 0 });
     renderWithProviders(<DashboardPage />);
 
-    expect(await screen.findByText('Non abbiamo ancora guardato')).toBeInTheDocument();
+    expect(await screen.findByText('Il piano non è ancora stato controllato')).toBeInTheDocument();
   });
 
   it('warns when the last pass is stale, so a stuck worker is visible', async () => {
@@ -105,7 +105,7 @@ describe('DashboardPage', () => {
     });
     renderWithProviders(<DashboardPage />);
 
-    expect(await screen.findByText('Ultimo controllo non recente')).toBeInTheDocument();
+    expect(await screen.findByText('L’ultimo controllo non è recente')).toBeInTheDocument();
   });
 
   it('keeps an accepted risk in the queue, labelled and with its reason', async () => {
@@ -119,9 +119,9 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />);
 
     expect(await screen.findByText(/Backend scoperto su Portale ACME/)).toBeInTheDocument();
-    expect(screen.getByText('Rischio assunto')).toBeInTheDocument();
+    expect(screen.getByText('Rischio accettato')).toBeInTheDocument();
     expect(
-      screen.getByText(/Rischio assunto: il cliente ha confermato lo slittamento/),
+      screen.getByText(/Motivo: il cliente ha confermato lo slittamento/),
     ).toBeInTheDocument();
     // Accepted is not resolved: the way back is offered.
     expect(screen.getByRole('button', { name: 'Riapri' })).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('DashboardPage', () => {
     ]);
     renderWithProviders(<DashboardPage />);
 
-    expect(await screen.findByRole('button', { name: 'Conferma allocazione' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Conferma copertura' })).toBeInTheDocument();
   });
 
   it('does not offer a gap an inline fix — choosing who covers needs the context', async () => {
@@ -146,17 +146,17 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />);
 
     await screen.findByText(/Backend scoperto/);
-    expect(screen.queryByRole('button', { name: 'Conferma allocazione' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Conferma copertura' })).not.toBeInTheDocument();
   });
 
   it('explains the risk stays visible before accepting it', async () => {
     arrange([gap()]);
     renderWithProviders(<DashboardPage />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Accetta' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Accetta il rischio' }));
 
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/resta visibile in coda come rischio assunto/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Resterà nell’elenco, segnato come accettato/)).toBeInTheDocument();
   });
 
   it('hides the decisions from a viewer — hide, do not disable', async () => {
@@ -176,7 +176,7 @@ describe('DashboardPage', () => {
     // The queue itself is readable — a Viewer sees the plan, and simply has no
     // decision to take on it.
     expect(await screen.findByText(/Backend scoperto su Portale ACME/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Accetta' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accetta il rischio' })).not.toBeInTheDocument();
   });
 
   it('names aggregate members alphabetically and without a figure', async () => {
@@ -197,7 +197,7 @@ describe('DashboardPage', () => {
     ]);
     renderWithProviders(<DashboardPage />);
 
-    expect(await screen.findByText(/2 persone sotto la banda sana/)).toBeInTheDocument();
+    expect(await screen.findByText(/Persone con ore libere: 2/)).toBeInTheDocument();
     expect(screen.getByText('Anna Bianchi · Zoe Rossi')).toBeInTheDocument();
   });
 
@@ -221,6 +221,6 @@ describe('DashboardPage', () => {
     renderWithProviders(<DashboardPage />);
 
     expect(await screen.findByText('Peggiorato')).toBeInTheDocument();
-    expect(screen.getByText(/Luca Ferri è passato da 105 a 120/)).toBeInTheDocument();
+    expect(screen.getByText(/Luca Ferri: da 105 a 120/)).toBeInTheDocument();
   });
 });

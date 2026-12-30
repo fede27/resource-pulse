@@ -16,9 +16,9 @@ describe('<SettingsPage>', () => {
       expect(screen.getAllByRole('button', { name: 'Salva' })).toHaveLength(4),
     );
     // Spot-check unique content from individual cards.
-    expect(screen.getByText('Granularità primaria')).toBeInTheDocument(); // BucketingCard
+    expect(screen.getByText('Vista iniziale')).toBeInTheDocument(); // BucketingCard
     expect(
-      screen.getByText('Livelli che abilitano Status = Hard'),
+      screen.getByText('Livelli che permettono di confermare le coperture'),
     ).toBeInTheDocument(); // CommitmentPolicyCard
   });
 

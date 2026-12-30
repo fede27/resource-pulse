@@ -60,7 +60,7 @@ describe('useApiError', () => {
     await user.click(screen.getByText('report'));
     expect(
       await screen.findByText(
-        'Una copertura può diventare Hard solo su un progetto con commitment «Committed», «Critico». Questo progetto è «Pianificato»: alza il commitment dal menu ⋮ del progetto e riprova.',
+        'Per confermare le coperture il progetto deve avere commitment «Confermato», «Critico». Ora è «Pianificato»: alzalo dal menu ⋮ del progetto e riprova.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('Allocation cannot be set to Hard.')).not.toBeInTheDocument();

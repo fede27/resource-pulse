@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Input } from 'antd';
 import type { InputRef } from 'antd';
+import { useTranslation } from 'react-i18next';
 import { useStyles } from './InlineEditableText.styles';
 
 export type InlineEditableTextProps = {
@@ -35,6 +36,7 @@ export function InlineEditableText({
   disabled,
 }: InlineEditableTextProps) {
   const { styles, cx } = useStyles();
+  const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export function InlineEditableText({
       onClick={() => {
         if (!disabled) beginEdit();
       }}
-      title={disabled ? undefined : 'Clic per modificare'}
+      title={disabled ? undefined : t('common.clickToEdit')}
       className={cx(styles.display, disabled && styles.displayDisabled)}
       // dynamic: see above — display type matches the caller's surrounding text.
       style={{ fontSize, fontWeight, width }}

@@ -29,7 +29,7 @@ describe('<NewProjectPanel>', () => {
     await user.click(screen.getByRole('button', { name: /Crea progetto/ }));
 
     expect(await screen.findByText('Il nome è obbligatorio.')).toBeInTheDocument();
-    expect(screen.getAllByText('Data obbligatoria.')).toHaveLength(2);
+    expect(screen.getAllByText('Scegli una data.')).toHaveLength(2);
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
 
@@ -44,7 +44,7 @@ describe('<NewProjectPanel>', () => {
     await user.type(screen.getByLabelText('Data fine'), '30/09/2026{enter}');
 
     expect(addPhase).toBeEnabled();
-    expect(screen.getByText('Nessuna fase — facoltative.')).toBeInTheDocument();
+    expect(screen.getByText('Nessuna fase. Puoi anche farne a meno.')).toBeInTheDocument();
   });
 
   it('rejects an end date before the start date', async () => {
@@ -56,7 +56,7 @@ describe('<NewProjectPanel>', () => {
     await user.click(screen.getByRole('button', { name: /Crea progetto/ }));
 
     expect(
-      await screen.findByText('Deve essere successiva o uguale alla data di inizio.'),
+      await screen.findByText('La fine non può venire prima dell’inizio.'),
     ).toBeInTheDocument();
     expect(props.onSubmit).not.toHaveBeenCalled();
   });
@@ -94,11 +94,11 @@ describe('<NewProjectPanel>', () => {
     const { props, user } = setup();
 
     // Grow is the default, and its definition is on screen from the start.
-    expect(await screen.findByText(/Espande il business attuale/)).toBeInTheDocument();
+    expect(await screen.findByText(/Fa crescere il business attuale/)).toBeInTheDocument();
 
     await user.click(screen.getByText('Transform'));
-    expect(await screen.findByText(/Cambia ciò che l'azienda è/)).toBeInTheDocument();
-    expect(screen.queryByText(/Espande il business attuale/)).not.toBeInTheDocument();
+    expect(await screen.findByText(/Apre strade nuove/)).toBeInTheDocument();
+    expect(screen.queryByText(/Fa crescere il business attuale/)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Nome del progetto'), 'Nuova piattaforma');
     await user.type(screen.getByLabelText('Data inizio'), '01/09/2026{enter}');
