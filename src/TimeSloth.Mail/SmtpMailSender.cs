@@ -27,7 +27,7 @@ public sealed class SmtpMailSender(SmtpSettings settings) : IMailSender
         // upgrade. Never "when available": that lets a middleman strip it.
         await client.ConnectAsync(settings.Host!, settings.Port,
             settings.AllowPlaintext ? SecureSocketOptions.None
-            : settings.Port is 465 or 2465 or 587 ? SecureSocketOptions.SslOnConnect
+            : settings.Port is 465 or 2465 ? SecureSocketOptions.SslOnConnect
             : SecureSocketOptions.StartTls, ct);
         if (!string.IsNullOrEmpty(settings.User))
             await client.AuthenticateAsync(settings.User, settings.Password ?? string.Empty, ct);

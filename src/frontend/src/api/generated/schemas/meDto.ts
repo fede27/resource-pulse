@@ -23,4 +23,6 @@ export interface MeDto {
   roleName?: string | null;
   isMember?: boolean;
   accessRole?: AppRole;
+  /** @nullable */
+  tenantName?: string | null;
 }

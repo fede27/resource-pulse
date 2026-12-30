@@ -77,7 +77,7 @@ export function AppSidebar({ collapsed }: AppSidebarProps) {
         onClick={() => navigate({ to: '/' }).catch(() => undefined)}
         className={cx(styles.brand, collapsed && styles.brandCollapsed)}
       >
-        <div className={styles.mark}>RP</div>
+        <div className={styles.mark}>TS</div>
         {!collapsed && (
           <div className={styles.titleWrap}>
             <div className={styles.title}>TimeSloth</div>

@@ -45,4 +45,10 @@ public sealed class MeDto
     /// </para>
     /// </remarks>
     public AppRole? AccessRole { get; init; }
+
+    /// <summary>
+    /// The display name of the caller's tenant, or null when not a member. A label
+    /// for the page chrome only: the client never sends a tenant back (ADR-0040).
+    /// </summary>
+    public string? TenantName { get; init; }
 }

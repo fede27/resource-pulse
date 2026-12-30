@@ -13599,6 +13599,10 @@
           },
           "accessRole": {
             "$ref": "#/components/schemas/AppRole"
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false

@@ -9,10 +9,12 @@ import {
 import { Outlet, useRouterState } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { useMeGet } from '@/api/generated/me/me';
 import { AccessGate } from '@/auth/AccessGate';
 import { DevRoleSwitcher } from '@/auth/DevRoleSwitcher';
 import { AppSidebar } from './AppSidebar';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { TenantBadge } from './TenantBadge';
 import { useStyles } from './AppLayout.styles';
 
 const { Header, Content } = Layout;
@@ -33,7 +35,12 @@ function AppShell() {
   const { styles } = useStyles();
   const { location } = useRouterState();
   const [collapsed, setCollapsed] = useState(false);
-  const crumbs = resolveBreadcrumb(location.pathname, t);
+  // Already loaded: AccessGate renders the shell only once /api/me has answered.
+  const { data: me } = useMeGet();
+  const crumbs = [
+    ...(me?.tenantName ? [{ title: <TenantBadge name={me.tenantName} /> }] : []),
+    ...resolveBreadcrumb(location.pathname, t).map((title) => ({ title })),
+  ];
 
   return (
     <Layout className={styles.shell}>
@@ -47,10 +54,7 @@ function AppShell() {
               onClick={() => setCollapsed((v) => !v)}
               aria-label={collapsed ? t('common.expandMenu') : t('common.collapseMenu')}
             />
-            <Breadcrumb
-              items={crumbs.map((c) => ({ title: c }))}
-              className={styles.breadcrumb}
-            />
+            <Breadcrumb items={crumbs} className={styles.breadcrumb} />
           </Space>
           <Space size={12} align="center">
             <DevRoleSwitcher />
@@ -78,7 +82,7 @@ function AppShell() {
             >
               <Space size={8} className={styles.user}>
                 <Avatar size={32} icon={<UserOutlined />} className={styles.avatar} />
-                <span className={styles.userName}>Dev User</span>
+                <span className={styles.userName}>{me?.name || me?.email}</span>
               </Space>
             </Dropdown>
           </Space>

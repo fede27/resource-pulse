@@ -19,7 +19,11 @@ export const useStyles = createStyles(({ token, css }) => ({
     z-index: 10;
   `,
   breadcrumb: css`
-    font-size: ${token.fontSizeSM}px;
+    font-size: ${token.fontSize}px;
+
+    ol {
+      align-items: center;
+    }
   `,
   divider: css`
     width: 1px;

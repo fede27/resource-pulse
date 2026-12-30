@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using TimeSloth.Common.Auth;
+using TimeSloth.Common.Tenancy;
 using TimeSloth.Domain.Access;
 using TimeSloth.Domain.Resources;
 using TimeSloth.Domain.Roles;
+using TimeSloth.Domain.Tenancy;
 using TimeSloth.Persistence;
+using TimeSloth.Persistence.ControlPlane;
 using TimeSloth.Services.Access;
 using TimeSloth.Services.Identity;
 
@@ -43,6 +46,41 @@ public class MeServiceTests
             .UseInMemoryDatabase($"me-{Guid.NewGuid()}")
             .Options);
 
+    private static ControlPlaneDbContext NewControlPlane(params Tenant[] tenants)
+    {
+        var controlPlane = new ControlPlaneDbContext(new DbContextOptionsBuilder<ControlPlaneDbContext>()
+            .UseInMemoryDatabase($"me-cp-{Guid.NewGuid()}")
+            .Options);
+        controlPlane.Tenants.AddRange(tenants);
+        controlPlane.SaveChanges();
+        return controlPlane;
+    }
+
+    // Reads TenantScope: unresolved unless a test opens one.
+    private static readonly ITenantContext NoTenant = new AmbientTenantContext();
+
+    // The registry holds every tenant and has no RLS: the name must be the caller's.
+    [Theory]
+    [InlineData(AppRole.Viewer, "Acme s.r.l.")]
+    [InlineData(null, null)]
+    public async Task TenantName_IsTheCallersOwn_AndOnlyForAMember(AppRole? role, string? expected)
+    {
+        var other = Tenant.Create("other", "Other S.p.A.");
+        var acme = Tenant.Create("acme", "Acme s.r.l.");
+        using var scope = TenantScope.For(acme.Id);
+        var svc = new MeService(
+            new StubCurrentUser(true, User("sub-x")),
+            new StubAccess(role),
+            NoProfile,
+            NewDb(),
+            NewControlPlane(other, acme),
+            new AmbientTenantContext());
+
+        var me = (await svc.GetAsync()).Value;
+
+        me.TenantName.Should().Be(expected);
+    }
+
     [Fact]
     public async Task LinkedResourceWithRole_ResolvesResourceRoleAndName()
     {
@@ -60,7 +98,9 @@ public class MeServiceTests
             new StubCurrentUser(true, User("sub-123", name: "Ignored Claim")),
             new StubAccess(AppRole.Planner),
             NoProfile,
-            db);
+            db,
+            NewControlPlane(),
+            NoTenant);
         var me = (await svc.GetAsync()).Value;
 
         me.IsAuthenticated.Should().BeTrue();
@@ -79,7 +119,9 @@ public class MeServiceTests
             new StubCurrentUser(true, User("unknown-sub", name: "Dev User")),
             new StubAccess(AppRole.Viewer),
             NoProfile,
-            db);
+            db,
+            NewControlPlane(),
+            NoTenant);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -97,7 +139,7 @@ public class MeServiceTests
     public async Task AccessRole_ComesFromTheMembershipStore(AppRole role)
     {
         var db = NewDb();
-        var svc = new MeService(new StubCurrentUser(true, User("sub-x")), new StubAccess(role), NoProfile, db);
+        var svc = new MeService(new StubCurrentUser(true, User("sub-x")), new StubAccess(role), NoProfile, db, NewControlPlane(), NoTenant);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -112,7 +154,7 @@ public class MeServiceTests
     public async Task AuthenticatedNonMember_IsAuthenticatedButNotAMember()
     {
         var db = NewDb();
-        var svc = new MeService(new StubCurrentUser(true, User("stranger")), new StubAccess(null), NoProfile, db);
+        var svc = new MeService(new StubCurrentUser(true, User("stranger")), new StubAccess(null), NoProfile, db, NewControlPlane(), NoTenant);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -129,7 +171,9 @@ public class MeServiceTests
             new StubCurrentUser(false, CurrentUser.Anonymous),
             new StubAccess(null),
             NoProfile,
-            db);
+            db,
+            NewControlPlane(),
+            NoTenant);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -148,7 +192,9 @@ public class MeServiceTests
             new StubCurrentUser(true, User("zitadel-sub", name: "", email: "")),
             new StubAccess(null),
             new StubProfiles(new VerifiedProfile("anna@x.com", "Anna Blu")),
-            db);
+            db,
+            NewControlPlane(),
+            NoTenant);
 
         var me = (await svc.GetAsync()).Value;
 
@@ -166,7 +212,9 @@ public class MeServiceTests
             new StubCurrentUser(true, User("sub-y", email: "claimed@x.com")),
             new StubAccess(null),
             NoProfile,
-            db);
+            db,
+            NewControlPlane(),
+            NoTenant);
 
         var me = (await svc.GetAsync()).Value;
 
