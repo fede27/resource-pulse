@@ -9,4 +9,6 @@
 export interface StartGoogleSignInRequestDto {
   /** @nullable */
   authRequestId: string | null;
+  /** @nullable */
+  invitationToken?: string | null;
 }

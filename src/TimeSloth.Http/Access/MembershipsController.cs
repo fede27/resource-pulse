@@ -21,7 +21,7 @@ namespace TimeSloth.Http.Access;
 public sealed class MembershipsController(IMembershipService service) : ControllerFoundation
 {
     [HttpGet]
-    [ProducesResponseType<IReadOnlyList<MembershipReadDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<MembershipListDto>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetAllAsync(CancellationToken ct) =>
         FromResult(await service.GetAllAsync(ct));
 
@@ -31,15 +31,35 @@ public sealed class MembershipsController(IMembershipService service) : Controll
     public async Task<IActionResult> InviteAsync([FromBody] InviteMembershipDto dto, CancellationToken ct) =>
         FromCreateResult(await service.InviteAsync(dto, ct), m => m.Id);
 
-    [HttpPut("{id}/role")]
+    /// <summary>Changes the access level and the linked person, together.</summary>
+    [HttpPut("{id}")]
     [ProducesResponseType<MembershipReadDto>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> ChangeRoleAsync(
+    public async Task<IActionResult> UpdateAsync(
         Guid id,
-        [FromBody] UpdateMembershipRoleDto dto,
+        [FromBody] UpdateMembershipDto dto,
         CancellationToken ct) =>
-        FromResult(await service.ChangeRoleAsync(id, dto, ct));
+        FromResult(await service.UpdateAsync(id, dto, ct));
+
+    /// <summary>Has the invitation mailed again, with a new link.</summary>
+    [HttpPost("{id}/resend-invite")]
+    [ProducesResponseType<MembershipReadDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResendInviteAsync(Guid id, CancellationToken ct) =>
+        FromResult(await service.ResendInviteAsync(id, ct));
+
+    /// <summary>Corrects the address of a pending invite, and mails the new one.</summary>
+    [HttpPut("{id}/email")]
+    [ProducesResponseType<MembershipReadDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CorrectAddressAsync(
+        Guid id,
+        [FromBody] CorrectInviteAddressDto dto,
+        CancellationToken ct) =>
+        FromResult(await service.CorrectAddressAsync(id, dto, ct));
 
     [HttpDelete("{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

@@ -62,6 +62,9 @@ public class TenantResolutionTests
             BeforePendingLookup?.Invoke();
             return Task.FromResult(Pending.GetValueOrDefault(verifiedEmail));
         }
+
+        public Task<InvitationLocation?> FindInvitationAsync(string tokenHash, CancellationToken ct = default) =>
+            throw new InvalidOperationException("A link leads to no tenant.");
     }
 
     private static Task<TenantResolution> ResolveAsync(

@@ -149,6 +149,7 @@ Worker only:
     the redirect URI above is missing from the Google OAuth client.
   - Invite an address of yours (deploy/tenants/tenant.ps1 invite): the mail arrives
     within a minute, and "members" says it was sent. If it does not, "members" shows
-    the mail server's answer.
+    the mail server's answer. Its link opens https://app.timesloth.it/login/invite,
+    where an address with no account chooses a password and enters.
   - The worker's log shows "Swept tenant ..." within a minute of starting, and the
     dashboard stops saying the detector has never run.

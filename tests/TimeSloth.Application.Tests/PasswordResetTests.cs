@@ -94,7 +94,7 @@ public class PasswordResetTests
     {
         var zitadel = WithUser();
         var queue = new PasswordResetQueue(TimeProvider.System);
-        var controller = new LoginController(zitadel.Service(queue), queue, new LoginPageSettings(), null!, null!);
+        var controller = new LoginController(zitadel.Service(queue), null!, queue, new LoginPageSettings(), null!, null!);
 
         controller.ForgotPassword(new ForgotPasswordRequestDto { LoginName = " anna " })
             .Should().BeOfType<AcceptedResult>().Which.Value.Should().BeNull();

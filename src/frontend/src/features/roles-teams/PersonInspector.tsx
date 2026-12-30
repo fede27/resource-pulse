@@ -24,6 +24,8 @@ import {
   SuggestCombobox,
   type SuggestComboboxOption,
 } from '@/components/domain/SuggestCombobox';
+import { PersonAccessSection } from '@/features/users/PersonAccessSection';
+import { getMembershipsGetAllQueryKey } from '@/api/generated/memberships/memberships';
 import { useApiError } from '@/lib/errors';
 import type { Category } from './rolesTeamsModel';
 import { useStyles } from './PersonInspector.styles';
@@ -102,6 +104,8 @@ export function PersonInspector({
       onSuccess: () => {
         message.success(t('rolesTeams.toast.personDeleted'));
         void queryClient.invalidateQueries({ queryKey: getResourcesGetAllQueryKey() });
+        // Their user, if they had one, stays and is linked to nobody.
+        void queryClient.invalidateQueries({ queryKey: getMembershipsGetAllQueryKey() });
         onDeleted();
       },
       onError: (e) => showApiError(e),
@@ -117,6 +121,9 @@ export function PersonInspector({
         isActive: person.isActive ?? true,
         businessCalendarId: person.businessCalendarId ?? '',
         roleId: person.roleId ?? null,
+        // The PUT replaces the whole person: what is left out is erased.
+        availableFrom: person.availableFrom ?? null,
+        availableUntil: person.availableUntil ?? null,
       },
     });
   };
@@ -269,6 +276,8 @@ export function PersonInspector({
           t('rolesTeams.person.ruleNoRole')
         )}
       </div>
+
+      <PersonAccessSection person={person} className={styles.section} />
 
       <div className={styles.deleteWrap}>
         <Button type="text" danger icon={<DeleteOutlined />} onClick={confirmDelete}>

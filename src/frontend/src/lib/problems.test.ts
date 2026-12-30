@@ -41,6 +41,18 @@ const ARGS: Record<ProblemCode, Record<string, unknown>> = {
   [ProblemCode.GoogleEmailNotVerified]: {},
   [ProblemCode.GoogleAccountUnknown]: {},
   [ProblemCode.GoogleAccountNotLinkable]: { email: 'anna@azienda.it' },
+  [ProblemCode.SeatLimitReached]: { used: 5, max: 5 },
+  [ProblemCode.MembershipExists]: { membershipId: 'm-1', pending: false, name: 'Anna Neri' },
+  [ProblemCode.InviteAddressRefused]: { email: 'anna@azienda.it' },
+  [ProblemCode.PersonAlreadyLinked]: { person: 'Anna Neri' },
+  [ProblemCode.LastOwnerRequired]: {},
+  [ProblemCode.InviteAlreadyAccepted]: { email: 'anna@azienda.it' },
+  [ProblemCode.InvitationMailLimitReached]: { max: 50 },
+  [ProblemCode.InvitationLinkInvalid]: {},
+  [ProblemCode.InvitationLinkExpired]: { organization: 'Acme', email: 'anna@azienda.it' },
+  [ProblemCode.InvitationLinkUsed]: { organization: 'Acme', email: 'anna@azienda.it' },
+  [ProblemCode.InvitationAccountExists]: { email: 'anna@azienda.it' },
+  [ProblemCode.InvitationAddressMismatch]: { invited: 'anna@azienda.it', used: 'altra@gmail.com' },
 };
 
 describe('problemMessage', () => {

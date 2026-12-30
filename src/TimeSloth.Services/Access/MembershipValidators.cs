@@ -11,10 +11,18 @@ public sealed class InviteMembershipDtoValidator : AbstractValidator<InviteMembe
     }
 }
 
-public sealed class UpdateMembershipRoleDtoValidator : AbstractValidator<UpdateMembershipRoleDto>
+public sealed class UpdateMembershipDtoValidator : AbstractValidator<UpdateMembershipDto>
 {
-    public UpdateMembershipRoleDtoValidator()
+    public UpdateMembershipDtoValidator()
     {
         RuleFor(x => x.Role).IsInEnum();
+    }
+}
+
+public sealed class CorrectInviteAddressDtoValidator : AbstractValidator<CorrectInviteAddressDto>
+{
+    public CorrectInviteAddressDtoValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().MaximumLength(256).EmailAddress();
     }
 }

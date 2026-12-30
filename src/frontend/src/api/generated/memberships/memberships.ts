@@ -25,11 +25,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CorrectInviteAddressDto,
   HttpValidationProblemDetails,
   InviteMembershipDto,
+  MembershipListDto,
   MembershipReadDto,
   ProblemDetails,
-  UpdateMembershipRoleDto
+  UpdateMembershipDto
 } from '../schemas';
 
 import { apiClient } from '../../client';
@@ -46,7 +48,7 @@ export const membershipsGetAll = (
 ) => {
 
 
-      return apiClient<MembershipReadDto[]>(
+      return apiClient<MembershipListDto>(
       {url: `/api/memberships`, method: 'GET', signal
     },
       options);
@@ -183,28 +185,28 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getMembershipsInviteMutationOptions(options), queryClient);
     }
-    export const membershipsChangeRole = (
+    export const membershipsUpdate = (
     id: string,
-    updateMembershipRoleDto?: BodyType<UpdateMembershipRoleDto>,
+    updateMembershipDto?: BodyType<UpdateMembershipDto>,
  options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
 ) => {
 
 
       return apiClient<MembershipReadDto>(
-      {url: `/api/memberships/${id}/role`, method: 'PUT',
+      {url: `/api/memberships/${id}`, method: 'PUT',
       headers: {'Content-Type': 'application/json', },
-      data: updateMembershipRoleDto, signal
+      data: updateMembershipDto, signal
     },
       options);
     }
 
 
 
-export const getMembershipsChangeRoleMutationOptions = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsChangeRole>>, TError,{id: string;data?: BodyType<UpdateMembershipRoleDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
-): UseMutationOptions<Awaited<ReturnType<typeof membershipsChangeRole>>, TError,{id: string;data?: BodyType<UpdateMembershipRoleDto>}, TContext> => {
+export const getMembershipsUpdateMutationOptions = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsUpdate>>, TError,{id: string;data?: BodyType<UpdateMembershipDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof membershipsUpdate>>, TError,{id: string;data?: BodyType<UpdateMembershipDto>}, TContext> => {
 
-const mutationKey = ['membershipsChangeRole'];
+const mutationKey = ['membershipsUpdate'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -214,10 +216,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof membershipsChangeRole>>, {id: string;data?: BodyType<UpdateMembershipRoleDto>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof membershipsUpdate>>, {id: string;data?: BodyType<UpdateMembershipDto>}> = (props) => {
           const {id,data} = props ?? {};
 
-          return  membershipsChangeRole(id,data,requestOptions)
+          return  membershipsUpdate(id,data,requestOptions)
         }
 
 
@@ -227,19 +229,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type MembershipsChangeRoleMutationResult = NonNullable<Awaited<ReturnType<typeof membershipsChangeRole>>>
-    export type MembershipsChangeRoleMutationBody = BodyType<UpdateMembershipRoleDto> | undefined
-    export type MembershipsChangeRoleMutationError = ErrorType<ProblemDetails | HttpValidationProblemDetails>
+    export type MembershipsUpdateMutationResult = NonNullable<Awaited<ReturnType<typeof membershipsUpdate>>>
+    export type MembershipsUpdateMutationBody = BodyType<UpdateMembershipDto> | undefined
+    export type MembershipsUpdateMutationError = ErrorType<ProblemDetails | HttpValidationProblemDetails>
 
-    export const useMembershipsChangeRole = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsChangeRole>>, TError,{id: string;data?: BodyType<UpdateMembershipRoleDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+    export const useMembershipsUpdate = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsUpdate>>, TError,{id: string;data?: BodyType<UpdateMembershipDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
  , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof membershipsChangeRole>>,
+        Awaited<ReturnType<typeof membershipsUpdate>>,
         TError,
-        {id: string;data?: BodyType<UpdateMembershipRoleDto>},
+        {id: string;data?: BodyType<UpdateMembershipDto>},
         TContext
       > => {
-      return useMutation(getMembershipsChangeRoleMutationOptions(options), queryClient);
+      return useMutation(getMembershipsUpdateMutationOptions(options), queryClient);
     }
     export const membershipsRevoke = (
     id: string,
@@ -295,4 +297,117 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getMembershipsRevokeMutationOptions(options), queryClient);
+    }
+    export const membershipsResendInvite = (
+    id: string,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<MembershipReadDto>(
+      {url: `/api/memberships/${id}/resend-invite`, method: 'POST', signal
+    },
+      options);
+    }
+
+
+
+export const getMembershipsResendInviteMutationOptions = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsResendInvite>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof membershipsResendInvite>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['membershipsResendInvite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof membershipsResendInvite>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  membershipsResendInvite(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MembershipsResendInviteMutationResult = NonNullable<Awaited<ReturnType<typeof membershipsResendInvite>>>
+
+    export type MembershipsResendInviteMutationError = ErrorType<ProblemDetails | HttpValidationProblemDetails>
+
+    export const useMembershipsResendInvite = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsResendInvite>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof membershipsResendInvite>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getMembershipsResendInviteMutationOptions(options), queryClient);
+    }
+    export const membershipsCorrectAddress = (
+    id: string,
+    correctInviteAddressDto?: BodyType<CorrectInviteAddressDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<MembershipReadDto>(
+      {url: `/api/memberships/${id}/email`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: correctInviteAddressDto, signal
+    },
+      options);
+    }
+
+
+
+export const getMembershipsCorrectAddressMutationOptions = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsCorrectAddress>>, TError,{id: string;data?: BodyType<CorrectInviteAddressDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof membershipsCorrectAddress>>, TError,{id: string;data?: BodyType<CorrectInviteAddressDto>}, TContext> => {
+
+const mutationKey = ['membershipsCorrectAddress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof membershipsCorrectAddress>>, {id: string;data?: BodyType<CorrectInviteAddressDto>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  membershipsCorrectAddress(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MembershipsCorrectAddressMutationResult = NonNullable<Awaited<ReturnType<typeof membershipsCorrectAddress>>>
+    export type MembershipsCorrectAddressMutationBody = BodyType<CorrectInviteAddressDto> | undefined
+    export type MembershipsCorrectAddressMutationError = ErrorType<ProblemDetails | HttpValidationProblemDetails>
+
+    export const useMembershipsCorrectAddress = <TError = ErrorType<ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof membershipsCorrectAddress>>, TError,{id: string;data?: BodyType<CorrectInviteAddressDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof membershipsCorrectAddress>>,
+        TError,
+        {id: string;data?: BodyType<CorrectInviteAddressDto>},
+        TContext
+      > => {
+      return useMutation(getMembershipsCorrectAddressMutationOptions(options), queryClient);
     }

@@ -6,6 +6,7 @@ using TimeSloth.Domain;
 using TimeSloth.Domain.Projects;
 using TimeSloth.Domain.Signals;
 using TimeSloth.Persistence;
+using TimeSloth.Services.Access;
 
 namespace TimeSloth.Services.Signals;
 
@@ -142,10 +143,7 @@ public sealed class SignalService(
         if (scope == SignalScope.All) return source;
 
         var sub = currentUser.User.Sub;
-        var resourceId = await db.Resources.AsNoTracking()
-            .Where(r => r.UserSub == sub)
-            .Select(r => (Guid?)r.Id)
-            .FirstOrDefaultAsync(ct);
+        var resourceId = await db.ResourceIdOfUserAsync(sub, ct);
 
         // Not linked to a resource ⇒ leads nothing ⇒ "mine" is legitimately empty.
         if (resourceId is null) return [];

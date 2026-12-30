@@ -185,6 +185,15 @@ SELECT t.code || ' ' || m.role || ' ' || coalesce(m.user_sub, 'invited')
     Assert-Sql 'the refused tenant does not exist' "SELECT count(*) FROM control_plane.tenants WHERE code = 'fourth'" '0'
     Assert-Refused 'inviting a person of another tenant' { & $tenantScript invite second @common -Email 'luca@third.local' -Role Viewer -Yes }
 
+    # Seats (ADR-0042): members and invites count alike, and every way in checks them.
+    & $tenantScript set-limit third @common -MaxMembers 2 -Yes
+    Assert-Sql 'the limit changed' "SELECT max_members FROM control_plane.tenants WHERE code = 'third'" '2'
+    Assert-Refused 'inviting into a full tenant' { & $tenantScript invite third @common -Email 'extra@third.local' -Role Viewer -Yes }
+    & $tenantScript set-limit second @common -MaxMembers 1 -Yes
+    Assert-Refused 'moving into a full tenant' { & $tenantScript move-member @common -Email 'luca@third.local' -To second -Role Viewer -Yes }
+    Assert-Sql 'nobody moved' "$where 'luca@third.local'" 'third Planner invited'
+    & $tenantScript set-limit second @common -MaxMembers 5 -Yes
+
     # The invite and its event are saved together; the worker, not started here, would
     # mail it. The address stays out of the event.
     Assert-Sql 'the invitation waits in the outbox' "SELECT o.status || ' ' || o.type || ' ' || (o.payload ? 'email') FROM outbox_messages o JOIN memberships m ON o.payload ->> 'membershipId' = m.id::text AND o.tenant_id = m.tenant_id WHERE m.email = 'luca@third.local'" 'Pending membership-invited false'

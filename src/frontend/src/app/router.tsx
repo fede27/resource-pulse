@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/re
 import { AuthCallbackPage } from '@/auth/AuthCallbackPage';
 import { LOGIN_PATH } from '@/auth/routes';
 import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
+import { InvitationPage } from '@/features/auth/InvitationPage';
 import { LoginHelpPage } from '@/features/auth/LoginHelpPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
@@ -11,6 +12,7 @@ import { PeopleRoutePage } from '@/app/routes/people/index';
 import { ProjectsRoutePage } from '@/app/routes/projects/index';
 import { RolesTeamsRoutePage } from '@/app/routes/roles-teams/index';
 import { SettingsRoutePage } from '@/app/routes/settings/index';
+import { UsersRoutePage, type UsersSearch } from '@/app/routes/users/index';
 import { TimeConfigRoutePage } from '@/app/routes/time-config/index';
 
 // The root is a bare pass-through so the auth routes can sit OUTSIDE the app
@@ -66,6 +68,14 @@ const settingsRoute = createRoute({
   component: SettingsRoutePage,
 });
 
+const usersRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/users',
+  validateSearch: (search: Record<string, unknown>): UsersSearch =>
+    typeof search.user === 'string' ? { user: search.user } : {},
+  component: UsersRoutePage,
+});
+
 // OIDC redirect target (ADR-0029). The code exchange is performed by the auth
 // provider as soon as it mounts on a URL carrying ?code=; this route exists so
 // the redirect URI resolves instead of 404-ing.
@@ -98,6 +108,13 @@ const loginResetRoute = createRoute({
   component: ResetPasswordPage,
 });
 
+// Where the invitation mail lands (ADR-0042). The path is also written in the worker.
+const loginInviteRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: `${LOGIN_PATH}/invite`,
+  component: InvitationPage,
+});
+
 // For whoever self-service cannot help: no account, or no access to the mailbox.
 const loginHelpRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -112,12 +129,14 @@ const routeTree = rootRoute.addChildren([
     peopleRoute,
     rolesTeamsRoute,
     projectsRoute,
+    usersRoute,
     settingsRoute,
   ]),
   authCallbackRoute,
   loginRoute,
   loginForgotRoute,
   loginResetRoute,
+  loginInviteRoute,
   loginHelpRoute,
 ]);
 

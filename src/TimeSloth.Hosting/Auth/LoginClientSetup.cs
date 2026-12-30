@@ -38,6 +38,7 @@ public static class LoginClientSetup
     {
         builder.Services.AddSingleton<PendingLoginSessionCookie>();
         builder.Services.AddSingleton<PendingGoogleSignInCookie>();
+        builder.Services.AddScoped<IInvitationAccessService, InvitationAccessService>();
         builder.Services.AddSingleton<PasswordResetQueue>();
         builder.Services.AddHostedService<PasswordResetDispatcher>();
 

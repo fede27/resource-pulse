@@ -25,15 +25,18 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AcceptInvitationRequestDto,
   AuthRequestInfoDto,
   ChangePasswordRequestDto,
   CompleteGoogleSignInRequestDto,
   ForgotPasswordRequestDto,
   GoogleSignInStartDto,
   HttpValidationProblemDetails,
+  InvitationDto,
   LinkGoogleRequestDto,
   LoginRequestDto,
   LoginResultDto,
+  OpenInvitationRequestDto,
   PasswordPolicyDto,
   ProblemDetails,
   ResetPasswordRequestDto,
@@ -706,4 +709,118 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getLoginLinkGoogleMutationOptions(options), queryClient);
+    }
+    export const loginOpenInvitation = (
+    openInvitationRequestDto?: BodyType<OpenInvitationRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<InvitationDto>(
+      {url: `/api/auth/invitation`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: openInvitationRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginOpenInvitationMutationOptions = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginOpenInvitation>>, TError,{data?: BodyType<OpenInvitationRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginOpenInvitation>>, TError,{data?: BodyType<OpenInvitationRequestDto>}, TContext> => {
+
+const mutationKey = ['loginOpenInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginOpenInvitation>>, {data?: BodyType<OpenInvitationRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginOpenInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginOpenInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof loginOpenInvitation>>>
+    export type LoginOpenInvitationMutationBody = BodyType<OpenInvitationRequestDto> | undefined
+    export type LoginOpenInvitationMutationError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>
+
+    export const useLoginOpenInvitation = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginOpenInvitation>>, TError,{data?: BodyType<OpenInvitationRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginOpenInvitation>>,
+        TError,
+        {data?: BodyType<OpenInvitationRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginOpenInvitationMutationOptions(options), queryClient);
+    }
+    export const loginAcceptInvitation = (
+    acceptInvitationRequestDto?: BodyType<AcceptInvitationRequestDto>,
+ options?: SecondParameter<typeof apiClient>,signal?: AbortSignal
+) => {
+
+
+      return apiClient<LoginResultDto>(
+      {url: `/api/auth/invitation/accept`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: acceptInvitationRequestDto, signal
+    },
+      options);
+    }
+
+
+
+export const getLoginAcceptInvitationMutationOptions = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginAcceptInvitation>>, TError,{data?: BodyType<AcceptInvitationRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+): UseMutationOptions<Awaited<ReturnType<typeof loginAcceptInvitation>>, TError,{data?: BodyType<AcceptInvitationRequestDto>}, TContext> => {
+
+const mutationKey = ['loginAcceptInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof loginAcceptInvitation>>, {data?: BodyType<AcceptInvitationRequestDto>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  loginAcceptInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LoginAcceptInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof loginAcceptInvitation>>>
+    export type LoginAcceptInvitationMutationBody = BodyType<AcceptInvitationRequestDto> | undefined
+    export type LoginAcceptInvitationMutationError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>
+
+    export const useLoginAcceptInvitation = <TError = ErrorType<ValidationProblemDetails | ProblemDetails | HttpValidationProblemDetails>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof loginAcceptInvitation>>, TError,{data?: BodyType<AcceptInvitationRequestDto>}, TContext>, request?: SecondParameter<typeof apiClient>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof loginAcceptInvitation>>,
+        TError,
+        {data?: BodyType<AcceptInvitationRequestDto>},
+        TContext
+      > => {
+      return useMutation(getLoginAcceptInvitationMutationOptions(options), queryClient);
     }

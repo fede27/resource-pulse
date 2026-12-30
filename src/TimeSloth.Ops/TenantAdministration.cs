@@ -8,6 +8,7 @@ using TimeSloth.Domain.Access;
 using TimeSloth.Domain.Tenancy;
 using TimeSloth.Persistence;
 using TimeSloth.Persistence.Outbox;
+using TimeSloth.Persistence.Tenancy;
 
 namespace TimeSloth.Ops;
 
@@ -38,7 +39,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
 
     private readonly Report _report = new();
 
-    private sealed record TenantRow(Guid Id, string Code, string Name, TenantStatus Status, DateTime CreatedAt);
+    private sealed record TenantRow(Guid Id, string Code, string Name, TenantStatus Status, DateTime CreatedAt, int MaxMembers);
 
     private sealed record MemberRow(
         TenantRow Tenant, Guid Id, string Email, string? UserSub, string? DisplayName, AppRole Role,
@@ -71,10 +72,12 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
 
             rows.Add([
                 tenant.Code, tenant.Name, tenant.Status.ToString(), Day(tenant.CreatedAt),
-                $"{members}", $"{pending}", $"{s[4]}", $"{s[5]}", Moment((DateTime?)s[6]), Moment(lastSweep),
+                $"{members + pending}/{tenant.MaxMembers}", $"{pending}", $"{s[4]}", $"{s[5]}", Moment((DateTime?)s[6]), Moment(lastSweep),
                 tenant.Id.ToString()
             ]);
 
+            if (members + pending > tenant.MaxMembers)
+                notes.Add($"{tenant.Code}: {members + pending} seats taken out of {tenant.MaxMembers}. Nobody is refused, but no invite can be made.");
             if (owners == 0) notes.Add($"{tenant.Code}: no Owner. Nobody can manage it: invite one.");
             else if (activeOwners == 0) notes.Add($"{tenant.Code}: no Owner has signed in yet.");
             if (tenant.Status == TenantStatus.Active)
@@ -85,10 +88,10 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
             }
         }
 
-        Table(["CODE", "NAME", "STATUS", "CREATED", "MEMBERS", "INVITED", "PEOPLE", "PROJECTS", "LAST VISIT", "LAST SWEEP", "ID"], rows);
+        Table(["CODE", "NAME", "STATUS", "CREATED", "SEATS", "INVITED", "PEOPLE", "PROJECTS", "LAST VISIT", "LAST SWEEP", "ID"], rows);
         Console.WriteLine();
         foreach (var note in notes) _report.Warn(note);
-        _report.Info($"{tenants.Count} tenant(s). People and projects are the active ones; a visit is an opening of the dashboard.");
+        _report.Info($"{tenants.Count} tenant(s). A seat is a member or a pending invite. People and projects are the active ones; a visit is an opening of the dashboard.");
         return _report.ExitCode;
     }
 
@@ -122,7 +125,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
 
     // ── The tenant ───────────────────────────────────────────────────────────
 
-    public async Task<int> CreateAsync(string code, string name, string? ownerEmail)
+    public async Task<int> CreateAsync(string code, string name, string? ownerEmail, int maxMembers)
     {
         await using var app = await Sql.OpenAsync(connections.Application);
         var tenants = await TenantsAsync(app);
@@ -131,7 +134,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         Tenant tenant;
         try
         {
-            tenant = Tenant.Create(code, name);
+            tenant = Tenant.Create(code, name, maxMembers);
             if (ownerEmail is not null) ownerEmail = Membership.Invite(ownerEmail, AppRole.Owner).Email;
         }
         catch (DomainException ex) { return Refuse(ex.Message); }
@@ -142,7 +145,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
             return Refuse($"{person.Email} already belongs to tenant '{person.Tenant.Code}': one person, one tenant. " +
                           "Create the tenant without them, then use move-member.");
 
-        _report.Info($"Create tenant '{code}', named '{tenant.Name}'.");
+        _report.Info($"Create tenant '{code}', named '{tenant.Name}', with {maxMembers} seat(s).");
         if (ownerEmail is null) _report.Warn("With no Owner nobody can enter it: invite one afterwards.");
         else _report.Info($"Invite {ownerEmail} as its Owner.");
         if (!confirmed) return NeedsConfirmation;
@@ -154,7 +157,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         }
         _report.Ok($"Tenant '{code}' created ({tenant.Id})");
 
-        if (ownerEmail is not null) await InviteIntoAsync(tenant.Id, code, ownerEmail, AppRole.Owner);
+        if (ownerEmail is not null) await InviteIntoAsync(tenant.Id, code, tenant.MaxMembers, ownerEmail, AppRole.Owner);
         return _report.ExitCode;
     }
 
@@ -185,6 +188,32 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         return _report.ExitCode;
     }
 
+    /// <summary>Changes how many people the tenant may hold. Nobody is ever removed by it.</summary>
+    public async Task<int> SetLimitAsync(string code, int maxMembers)
+    {
+        await using var app = await Sql.OpenAsync(connections.Application);
+        if (Find(await TenantsAsync(app), code) is not { } tenant) return _report.ExitCode;
+        if (tenant.MaxMembers == maxMembers)
+        {
+            _report.Ok($"'{tenant.Code}' already has {maxMembers} seat(s). Nothing to do.");
+            return _report.ExitCode;
+        }
+        if (maxMembers < 1) return Refuse("A tenant needs at least one seat, for its Owner.");
+
+        var used = (await MembersOfAsync(app, tenant)).Count;
+        _report.Info($"'{tenant.Code}' ({tenant.Name}) goes from {tenant.MaxMembers} to {maxMembers} seat(s); {used} taken, invites included.");
+        if (used > maxMembers)
+            _report.Warn($"Nobody is removed, but no invite can be made until {used - maxMembers + 1} seat(s) are freed.");
+        if (!confirmed) return NeedsConfirmation;
+
+        await using var control = OwnerDatabase.CreateControlPlaneContext(connections.Owner);
+        (await control.Tenants.SingleAsync(t => t.Id == tenant.Id)).ChangeMaxMembers(maxMembers);
+        await control.SaveChangesAsync();
+
+        _report.Ok($"'{tenant.Code}' has {maxMembers} seat(s)");
+        return _report.ExitCode;
+    }
+
     // ── The people ───────────────────────────────────────────────────────────
 
     public async Task<int> InviteAsync(string code, string email, AppRole role)
@@ -201,12 +230,14 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
                 ? $"{person.Email} is already in '{tenant.Code}' as {person.Role}. To change the role use set-role."
                 : $"{person.Email} already belongs to tenant '{person.Tenant.Code}': one person, one tenant. Use move-member.");
 
+        if (await HasNoSeatAsync(app, tenant)) return _report.ExitCode;
+
         _report.Info($"Invite {email} to '{tenant.Code}' ({tenant.Name}) as {role}.");
         _report.Info("Whoever holds that address gets the role: check the spelling.");
         WarnIfNotActive(tenant);
         if (!confirmed) return NeedsConfirmation;
 
-        await InviteIntoAsync(tenant.Id, tenant.Code, email, role);
+        await InviteIntoAsync(tenant.Id, tenant.Code, tenant.MaxMembers, email, role);
         return _report.ExitCode;
     }
 
@@ -240,8 +271,12 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         _report.Info($"{Describe(person)} goes from {person.Role} to {role} in '{person.Tenant.Code}'.");
         if (!confirmed) return NeedsConfirmation;
 
-        await InTenantAsync(person.Tenant.Id, async db =>
-            (await db.Memberships.SingleAsync(m => m.Id == person.Id)).ChangeRole(role, OpsUserAccessor.SystemSub));
+        if (!await InTenantAsync(person.Tenant.Id, async db =>
+            {
+                if (await IsLastOwnerAsync(db, person)) return ChangedMeanwhile;
+                (await db.Memberships.SingleAsync(m => m.Id == person.Id)).ChangeRole(role, OpsUserAccessor.SystemSub);
+                return null;
+            })) return _report.ExitCode;
         _report.Ok($"{person.Email} is {role} in '{person.Tenant.Code}', from their next request");
         return _report.ExitCode;
     }
@@ -256,8 +291,12 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         _report.Info("Their account in Zitadel and the planning data stay.");
         if (!confirmed) return NeedsConfirmation;
 
-        await InTenantAsync(person.Tenant.Id, async db =>
-            db.Memberships.Remove(await db.Memberships.SingleAsync(m => m.Id == person.Id)));
+        if (!await InTenantAsync(person.Tenant.Id, async db =>
+            {
+                if (await IsLastOwnerAsync(db, person)) return ChangedMeanwhile;
+                db.Memberships.Remove(await db.Memberships.SingleAsync(m => m.Id == person.Id));
+                return null;
+            })) return _report.ExitCode;
         _report.Ok($"{person.Email} has no access any more");
         return _report.ExitCode;
     }
@@ -275,6 +314,7 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         if (person.Tenant.Id == target.Id)
             return Refuse($"{person.Email} is already in '{target.Code}'. To change the role use set-role.");
         if (await LeavesNoOwnerAsync(app, person)) return _report.ExitCode;
+        if (await HasNoSeatAsync(app, target)) return _report.ExitCode;
 
         _report.Info($"{Describe(person)} leaves '{person.Tenant.Code}' ({person.Role}) and enters '{target.Code}' as {role}.");
         _report.Info($"Only the access moves: people, projects and coverage stay in '{person.Tenant.Code}'.");
@@ -285,11 +325,17 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         // and transaction-locally. Both writes still go through the ordinary policy.
         await using var transaction = await app.BeginTransactionAsync();
         await EnterAsync(app, person.Tenant.Id, local: true);
+        await Sql.RowsAsync(app, MembershipSet.LockSql);
+        if (await LeavesNoOwnerAsync(app, person, local: true)) return _report.ExitCode;
         var removed = await Sql.RowsAsync(app, "DELETE FROM memberships WHERE id = @id RETURNING id", ("id", person.Id));
         if (removed.Count != 1)
             return Refuse($"{person.Email} changed in the meantime. Nothing was written: try again.");
 
+        // Always the old tenant first: two opposite moves at once are the one way these
+        // locks could wait for each other, and Postgres ends that by refusing one.
         await EnterAsync(app, target.Id, local: true);
+        await Sql.RowsAsync(app, MembershipSet.LockSql);
+        if (await HasNoSeatAsync(app, target, local: true)) return _report.ExitCode;
         await Sql.RowsAsync(app, """
             INSERT INTO memberships (id, email, user_sub, display_name, role, granted_by_user_sub, created_at, tenant_id)
             VALUES (gen_random_uuid(), @email::citext, @sub, @name, @role, @by, now(), @tenant)
@@ -338,34 +384,49 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         return person;
     }
 
+    /// <summary>Whether the tenant is full, invites included (ADR-0042); says so if it is.</summary>
+    private async Task<bool> HasNoSeatAsync(NpgsqlConnection app, TenantRow tenant, bool local = false)
+    {
+        var used = (await MembersOfAsync(app, tenant, local: local)).Count;
+        if (used < tenant.MaxMembers) return false;
+
+        _report.Fail($"'{tenant.Code}' has {used} of {tenant.MaxMembers} seats taken, invites included: revoke somebody, or raise it with set-limit.");
+        return true;
+    }
+
     /// <summary>
     /// The rule of <c>MembershipService</c>, for the same reason: a tenant with no
     /// owner cannot give itself another. Waived for a tenant that is not active —
     /// moving its last people out is how one is wound down.
     /// </summary>
-    private async Task<bool> LeavesNoOwnerAsync(NpgsqlConnection app, MemberRow person)
+    private async Task<bool> LeavesNoOwnerAsync(NpgsqlConnection app, MemberRow person, bool local = false)
     {
         if (person.Role != AppRole.Owner || person.Tenant.Status != TenantStatus.Active) return false;
-        if ((await MembersOfAsync(app, person.Tenant)).Count(m => m.Role == AppRole.Owner) > 1) return false;
+        if ((await MembersOfAsync(app, person.Tenant, local: local)).Count(m => m.Role == AppRole.Owner) > 1) return false;
 
         _report.Fail($"{person.Email} is the last Owner of '{person.Tenant.Code}': invite or promote another one first, or suspend the tenant.");
         return true;
     }
 
-    private async Task InviteIntoAsync(Guid tenantId, string code, string email, AppRole role)
+    private async Task InviteIntoAsync(Guid tenantId, string code, int maxMembers, string email, AppRole role)
     {
-        await InTenantAsync(tenantId, db =>
-        {
-            db.Memberships.Add(Membership.Invite(email, role, OpsUserAccessor.SystemSub));
-            return Task.CompletedTask;
-        });
+        if (!await InTenantAsync(tenantId, async db =>
+            {
+                if (await db.Memberships.CountAsync() >= maxMembers) return ChangedMeanwhile;
+                db.Memberships.Add(Membership.Invite(email, role, OpsUserAccessor.SystemSub));
+                return null;
+            })) return;
         _report.Ok($"{email} is invited to '{code}' as {role}");
         SayMailIsOnItsWay();
     }
 
     private async Task ResendAsync(Guid tenantId, Expression<Func<Membership, bool>> who)
     {
-        await InTenantAsync(tenantId, async db => (await db.Memberships.SingleAsync(who)).ResendInvite());
+        await InTenantAsync(tenantId, async db =>
+        {
+            (await db.Memberships.SingleAsync(who)).ResendInvite();
+            return null;
+        });
         SayMailIsOnItsWay();
     }
 
@@ -373,19 +434,36 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
     private void SayMailIsOnItsWay() =>
         _report.Info("The invitation is mailed by the worker, within a minute if the tenant is active: 'members' says when it has left.");
 
-    /// <summary>A write through the domain, the stamp interceptor and the policies, like the API's own.</summary>
-    private async Task InTenantAsync(Guid tenantId, Func<TimeSlothDbContext, Task> change)
+    private const string ChangedMeanwhile = "The members changed in the meantime. Nothing was written: try again.";
+
+    private static async Task<bool> IsLastOwnerAsync(TimeSlothDbContext db, MemberRow person) =>
+        person.Role == AppRole.Owner
+        && person.Tenant.Status == TenantStatus.Active
+        && await db.Memberships.CountAsync(m => m.Role == AppRole.Owner) <= 1;
+
+    /// <summary>
+    /// A write through the domain, the stamp interceptor and the policies, like the API's
+    /// own, and alone among the changes to who is in the tenant. <paramref name="change"/>
+    /// answers why it refuses, or null; the checks made for the preview are old by now.
+    /// </summary>
+    private async Task<bool> InTenantAsync(Guid tenantId, Func<TimeSlothDbContext, Task<string?>> change)
     {
         using var _ = TenantScope.For(tenantId);
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TimeSlothDbContext>();
-        await change(db);
-        await db.SaveChangesAsync();
+        var refusal = await db.ChangeMembershipSetAsync(async () =>
+        {
+            var reason = await change(db);
+            if (reason is null) await db.SaveChangesAsync();
+            return reason;
+        });
+        if (refusal is not null) _report.Fail(refusal);
+        return refusal is null;
     }
 
     private static async Task<List<TenantRow>> TenantsAsync(NpgsqlConnection app) =>
-        [.. (await Sql.RowsAsync(app, "SELECT id, code::text, name, status, created_at FROM control_plane.tenants ORDER BY code"))
-            .Select(r => new TenantRow((Guid)r[0]!, (string)r[1]!, (string)r[2]!, Enum.Parse<TenantStatus>((string)r[3]!), (DateTime)r[4]!))];
+        [.. (await Sql.RowsAsync(app, "SELECT id, code::text, name, status, created_at, max_members FROM control_plane.tenants ORDER BY code"))
+            .Select(r => new TenantRow((Guid)r[0]!, (string)r[1]!, (string)r[2]!, Enum.Parse<TenantStatus>((string)r[3]!), (DateTime)r[4]!, (int)r[5]!))];
 
     private static async Task<MemberRow?> PersonAsync(NpgsqlConnection app, List<TenantRow> tenants, string email)
     {
@@ -394,9 +472,10 @@ public sealed class TenantAdministration(IServiceProvider services, OpsConnectio
         return null;
     }
 
-    private static async Task<List<MemberRow>> MembersOfAsync(NpgsqlConnection app, TenantRow tenant, string? email = null)
+    private static async Task<List<MemberRow>> MembersOfAsync(
+        NpgsqlConnection app, TenantRow tenant, string? email = null, bool local = false)
     {
-        await EnterAsync(app, tenant.Id);
+        await EnterAsync(app, tenant.Id, local);
         var rows = await Sql.RowsAsync(app, """
             SELECT m.id, m.email::text, m.user_sub, m.display_name, m.role, m.created_at, v.last_visited_at,
                    o.status, o.completed_at, o.last_error

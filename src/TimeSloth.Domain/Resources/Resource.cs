@@ -23,11 +23,6 @@ public sealed partial class Resource : Entity<Guid>, IAuditable
     // at the DB level via citext + filtered unique index (null is multi-valued).
     public string? Email { get; private set; }
 
-    // Optional link to an auth subject (ClaimTypes.NameIdentifier). When set,
-    // ICurrentUserAccessor.User.Sub can be resolved to this resource — used
-    // e.g. to attribute skill-approval reviews to the acting supervisor.
-    public string? UserSub { get; private set; }
-
     // The person's declared availability boundary (ADR-0034 §3, model §9):
     // "the edge beyond which the resource is not there", stated once. Both
     // optional. A REFERENT for ResourceAvailability anchors — a start boundary
@@ -110,17 +105,6 @@ public sealed partial class Resource : Entity<Guid>, IAuditable
         if (businessCalendarId == Guid.Empty)
             throw new DomainException("Resource must reference a business calendar.");
         BusinessCalendarId = businessCalendarId;
-    }
-
-    public void LinkToUser(string? userSub)
-    {
-        if (userSub is null)
-        {
-            UserSub = null;
-            return;
-        }
-        var trimmed = userSub.Trim();
-        UserSub = trimmed.Length == 0 ? null : trimmed;
     }
 
     // ── Email ───────────────────────────────────────────────────────────────

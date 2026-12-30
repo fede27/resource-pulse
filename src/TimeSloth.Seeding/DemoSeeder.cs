@@ -89,7 +89,8 @@ public static class DemoSeeder
         await EnsureTagsAsync(db);
         await EnsureRolesAsync(db);
         await EnsureTeamsAsync(db);
-        await EnsureResourcesAsync(db, calendarId, options.LinkedUserSub);
+        await EnsureResourcesAsync(db, calendarId);
+        await EnsureLinkedUserAsync(db, options.LinkedUserSub);
         await EnsureProjectsAsync(db);
         await EnsureAllocationsAsync(db);
 
@@ -239,7 +240,7 @@ public static class DemoSeeder
         await db.SaveChangesAsync();
     }
 
-    private static async Task EnsureResourcesAsync(TimeSlothDbContext db, Guid calendarId, string? linkedUserSub)
+    private static async Task EnsureResourcesAsync(TimeSlothDbContext db, Guid calendarId)
     {
         var teamByName = await db.Teams.ToDictionaryAsync(t => t.Name, t => t.Id);
         var roleByName = await db.Roles.ToDictionaryAsync(r => r.Name, r => r.Id);
@@ -258,10 +259,6 @@ public static class DemoSeeder
             if (resource.RoleId is null && roleByName.TryGetValue(roleName, out var roleId))
                 resource.AssignToRole(roleId);
 
-            // One resource can stand for the signed-in user, so the self-service
-            // gestures that need a linked person (skill approval) have one.
-            if (name == "Mario Rossi" && linkedUserSub is not null) resource.LinkToUser(linkedUserSub);
-
             if (isNew)
             {
                 if (skillByName.TryGetValue(skillName, out var skillId))
@@ -270,6 +267,25 @@ public static class DemoSeeder
             }
         }
 
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// One person can stand for the signed-in user, so that "my projects" and the
+    /// gestures that need a linked person (skill approval) have one. A link somebody
+    /// has already chosen is left alone.
+    /// </summary>
+    private static async Task EnsureLinkedUserAsync(TimeSlothDbContext db, string? linkedUserSub)
+    {
+        if (linkedUserSub is null) return;
+
+        var membership = await db.Memberships.FirstOrDefaultAsync(m => m.UserSub == linkedUserSub);
+        if (membership is not { ResourceId: null }) return;
+
+        var person = await db.Resources.Where(r => r.Name == "Mario Rossi").Select(r => (Guid?)r.Id).FirstOrDefaultAsync();
+        if (person is null || await db.Memberships.AnyAsync(m => m.ResourceId == person)) return;
+
+        membership.LinkToResource(person);
         await db.SaveChangesAsync();
     }
 

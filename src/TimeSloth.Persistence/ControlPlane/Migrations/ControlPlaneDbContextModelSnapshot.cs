@@ -40,6 +40,12 @@ namespace TimeSloth.Persistence.ControlPlane.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<int>("MaxMembers")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(5)
+                        .HasColumnName("max_members");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -63,7 +69,10 @@ namespace TimeSloth.Persistence.ControlPlane.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_tenants_code");
 
-                    b.ToTable("tenants", "control_plane");
+                    b.ToTable("tenants", "control_plane", t =>
+                        {
+                            t.HasCheckConstraint("ck_tenants_max_members", "max_members >= 1");
+                        });
                 });
 #pragma warning restore 612, 618
         }

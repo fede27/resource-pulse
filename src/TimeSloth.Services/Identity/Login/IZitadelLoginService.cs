@@ -2,6 +2,9 @@ using TimeSloth.Common.Results;
 
 namespace TimeSloth.Services.Identity.Login;
 
+/// <param name="Email">Verified: somebody read a mail of ours sent to it.</param>
+public sealed record NewAccount(string Email, string GivenName, string FamilyName, string Password);
+
 /// <summary>
 /// Drives Zitadel's Session API on behalf of our own login page (ADR-0031).
 /// </summary>
@@ -57,6 +60,18 @@ public interface IZitadelLoginService
         string newPassword,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Whether this address already signs in here. Only for a caller who has proved the
+    /// mailbox is theirs: to anybody else it is an account-enumeration oracle.
+    /// </summary>
+    Task<bool> HasAccountAsync(string email, CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates an account whose address the caller has already verified, then signs it
+    /// in. Refused when the address has one.
+    /// </summary>
+    Task<ServiceResult<LoginOutcome>> SignUpAsync(string authRequestId, NewAccount account, CancellationToken ct = default);
+
     /// <summary>Opens a Google sign-in for this authorization request.</summary>
     Task<ServiceResult<GoogleSignInStartDto>> StartGoogleSignInAsync(
         string authRequestId,
@@ -67,10 +82,15 @@ public interface IZitadelLoginService
     /// of a new one where the provider's options allow it, or — when the address
     /// already has an unlinked account — into a request for its password.
     /// </summary>
+    /// <param name="onlyFor">
+    /// The one address accepted, when the sign-in started from an invitation. Compared
+    /// before anything is created: the wrong Google account must leave nothing behind.
+    /// </param>
     Task<ServiceResult<LoginOutcome>> CompleteGoogleSignInAsync(
         string authRequestId,
         string intentId,
         string intentToken,
+        string? onlyFor = null,
         CancellationToken ct = default);
 
     /// <summary>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -11,6 +12,7 @@ import {
 import { getMeGetMockHandler } from '@/api/generated/me/me.msw';
 import { AppRole } from '@/api/generated/schemas/appRole';
 import type { MeDto } from '@/api/generated/schemas/meDto';
+import { announceWelcome, readWelcome } from '@/features/auth/invitationSession';
 import { server } from '@/test/msw/server';
 import { renderWithProviders } from '@/test/render';
 import { AppLayout } from './AppLayout';
@@ -61,5 +63,28 @@ describe('<AppLayout> header', () => {
     renderAt('/settings', { tenantName: null });
     const user = await screen.findByText('Anna Blu');
     expect(within(user.closest('header')!).getByText('Impostazioni')).toBeInTheDocument();
+  });
+});
+
+describe('<AppLayout> navigation and first entry', () => {
+  it.each([
+    [AppRole.Owner, true],
+    [AppRole.Planner, false],
+  ])('offers the users page to level %s: %s', async (accessRole, offered) => {
+    renderAt('/', { accessRole });
+    await screen.findByText('Anna Blu');
+    expect(screen.queryByRole('link', { name: 'Utenti' }) !== null).toBe(offered);
+  });
+
+  it('greets whoever comes from an invitation, until they say they have read it', async () => {
+    announceWelcome({ organization: 'Acme', level: AppRole.Viewer });
+    renderAt('/', {});
+
+    expect(await screen.findByText('Ciao Anna Blu, ora fai parte di Acme.')).toBeInTheDocument();
+    expect(screen.getByText('Puoi consultare la pianificazione.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ho capito' }));
+
+    expect(screen.queryByText(/ora fai parte di/)).not.toBeInTheDocument();
+    expect(readWelcome()).toBeNull();
   });
 });

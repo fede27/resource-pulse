@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type { AppRole } from './appRole';
+import type { InvitationMailState } from './invitationMailState';
 
 export interface MembershipReadDto {
   id?: string;
@@ -17,7 +18,10 @@ export interface MembershipReadDto {
   isPending?: boolean;
   /** @nullable */
   resourceId?: string | null;
+  /** @nullable */
+  resourceName?: string | null;
   isSelf?: boolean;
+  invitationMail?: InvitationMailState;
   createdAt?: string;
   /** @nullable */
   updatedAt?: string | null;

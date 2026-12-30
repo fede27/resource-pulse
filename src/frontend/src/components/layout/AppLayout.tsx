@@ -12,6 +12,7 @@ import type { TFunction } from 'i18next';
 import { useMeGet } from '@/api/generated/me/me';
 import { AccessGate } from '@/auth/AccessGate';
 import { DevRoleSwitcher } from '@/auth/DevRoleSwitcher';
+import { WelcomeNotice } from '@/features/auth/WelcomeNotice';
 import { AppSidebar } from './AppSidebar';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { TenantBadge } from './TenantBadge';
@@ -88,6 +89,7 @@ function AppShell() {
           </Space>
         </Header>
         <Content className={styles.content}>
+          <WelcomeNotice />
           <Outlet />
         </Content>
       </Layout>
@@ -105,6 +107,8 @@ function resolveBreadcrumb(pathname: string, t: TFunction): string[] {
     return [t('nav.groupManagement'), t('nav.rolesTeams')];
   if (pathname.startsWith('/time-config'))
     return [t('breadcrumb.configuration'), t('breadcrumb.timeConfig')];
+  if (pathname.startsWith('/users'))
+    return [t('breadcrumb.configuration'), t('nav.users')];
   if (pathname.startsWith('/settings'))
     return [t('breadcrumb.configuration'), t('nav.settings')];
   return [pathname];

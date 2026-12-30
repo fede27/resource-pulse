@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  loginAcceptInvitation,
   loginChangePassword,
   loginCompleteGoogle,
   loginLinkGoogle,
@@ -10,7 +11,9 @@ import {
 } from '@/api/generated/login/login';
 import { LoginStep, ProblemCode } from '@/api/generated/schemas';
 import type { LoginResultDto } from '@/api/generated/schemas';
-import { problemOf } from '@/lib/problems';
+import { problemOf, type Problem } from '@/lib/problems';
+import { announceWelcome, forgetInvitation, markGoogleStarted, type AcceptedInvitation } from './invitationSession';
+import type { InvitedAccount } from './InvitedSignIn';
 import { loginErrorMessage } from './loginError';
 
 /**
@@ -66,6 +69,8 @@ export type LoginState = {
   phase: LoginPhase;
   /** Server-side failure to show above the form. Field errors stay on the fields. */
   error: string | null;
+  /** The same failure as the server named it, for a screen that acts on which one it is. */
+  problem: Problem | null;
   submitting: boolean;
   /** True from the moment a callback URL is in hand: the page is on its way out. */
   redirecting: boolean;
@@ -81,16 +86,26 @@ export type LoginState = {
  * redirect back to `/auth/callback?code=…`. From there the ordinary PKCE flow
  * takes over untouched — which is precisely why nothing downstream had to change.
  */
-export function useLogin(authRequestId: string | null, googleReturn: GoogleReturn | null = null) {
+export function useLogin(
+  authRequestId: string | null,
+  googleReturn: GoogleReturn | null = null,
+  /** The invitation being accepted, when the sign-in started from one (ADR-0042). */
+  invitation: AcceptedInvitation | null = null,
+) {
   const { t } = useTranslation();
   const [state, setState] = useState<LoginState>(() => ({
     phase: googleReturn?.outcome === 'success' ? 'googleReturn' : 'credentials',
     error:
       googleReturn?.outcome === 'cancelled'
-        ? t('auth.login.googleCancelled')
+        ? invitation
+          ? t('auth.invitation.googleCancelled')
+          : t('auth.login.googleCancelled')
         : googleReturn?.outcome === 'failed'
-          ? t('auth.login.googleFailed')
+          ? invitation
+            ? t('auth.invitation.googleFailed')
+            : t('auth.login.googleFailed')
           : null,
+    problem: null,
     submitting: false,
     redirecting: false,
     email: null,
@@ -99,7 +114,11 @@ export function useLogin(authRequestId: string | null, googleReturn: GoogleRetur
   const apply = useCallback(
     ({ step, callbackUrl, email }: LoginResultDto) => {
       if (step === LoginStep.Completed && callbackUrl) {
-        setState((s) => ({ ...s, submitting: false, error: null, redirecting: true }));
+        setState((s) => ({ ...s, submitting: false, error: null, problem: null, redirecting: true }));
+        if (invitation) {
+          forgetInvitation();
+          announceWelcome({ organization: invitation.organization, level: invitation.level });
+        }
         navigation.go(callbackUrl);
         return;
       }
@@ -108,6 +127,7 @@ export function useLogin(authRequestId: string | null, googleReturn: GoogleRetur
         ...s,
         submitting: false,
         error: null,
+        problem: null,
         email: email ?? null,
         phase:
           step === LoginStep.PasswordChangeRequired
@@ -119,16 +139,18 @@ export function useLogin(authRequestId: string | null, googleReturn: GoogleRetur
                 : s.phase,
       }));
     },
-    [],
+    [invitation],
   );
 
   const fail = useCallback(
     (e: unknown) => {
-      const expired = problemOf(e)?.code === ProblemCode.SignInExpired;
+      const problem = problemOf(e);
+      const expired = problem?.code === ProblemCode.SignInExpired;
       setState((s) => ({
         ...s,
         submitting: false,
         error: loginErrorMessage(t, e),
+        problem,
         // Expired: no form on this page can succeed any more. Any other refusal of
         // the return from Google leaves the password as the way in.
         phase: expired ? 'expired' : s.phase === 'googleReturn' ? 'credentials' : s.phase,
@@ -170,16 +192,28 @@ export function useLogin(authRequestId: string | null, googleReturn: GoogleRetur
     [authRequestId, run],
   );
 
+  const acceptInvitation = useCallback(
+    async (account: InvitedAccount) => {
+      if (authRequestId && invitation)
+        await run(() => loginAcceptInvitation({ ...account, authRequestId, token: invitation.token }));
+    },
+    [authRequestId, invitation, run],
+  );
+
   const startGoogle = useCallback(async () => {
     if (!authRequestId) return;
-    setState((s) => ({ ...s, submitting: true, error: null }));
+    setState((s) => ({ ...s, submitting: true, error: null, problem: null }));
     try {
-      const { authUrl } = await loginStartGoogle({ authRequestId });
+      const { authUrl } = await loginStartGoogle({
+        authRequestId,
+        invitationToken: invitation?.token ?? null,
+      });
+      if (invitation) markGoogleStarted(invitation);
       if (authUrl) navigation.go(authUrl);
     } catch (e) {
       fail(e);
     }
-  }, [authRequestId, fail]);
+  }, [authRequestId, invitation, fail]);
 
   // The browser's Back from Google may restore this page exactly as it was left,
   // spinner included.
@@ -212,5 +246,5 @@ export function useLogin(authRequestId: string | null, googleReturn: GoogleRetur
     }
   }, [googleReturn, authRequestId, apply, fail]);
 
-  return { ...state, submitCredentials, submitNewPassword, startGoogle, linkGoogle };
+  return { ...state, acceptInvitation, submitCredentials, submitNewPassword, startGoogle, linkGoogle };
 }

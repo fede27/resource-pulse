@@ -33,6 +33,15 @@ function GoogleMark() {
   );
 }
 
+export function GoogleButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Button block size="large" icon={<GoogleMark />} disabled={disabled} onClick={onClick}>
+      {t('auth.login.ssoGoogle')}
+    </Button>
+  );
+}
+
 /**
  * Federated sign-in (ADR-0031): Google, and only where it is configured.
  *
@@ -53,9 +62,7 @@ export function SsoButtons({ disabled, onGoogle }: { disabled: boolean; onGoogle
         {t('auth.login.ssoDivider')}
       </Divider>
       <div className={styles.ssoStack}>
-        <Button block size="large" icon={<GoogleMark />} disabled={disabled} onClick={onGoogle}>
-          {t('auth.login.ssoGoogle')}
-        </Button>
+        <GoogleButton disabled={disabled} onClick={onGoogle} />
       </div>
     </>
   );

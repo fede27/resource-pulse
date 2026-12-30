@@ -8,7 +8,7 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
 {
     public void Configure(EntityTypeBuilder<Tenant> builder)
     {
-        builder.ToTable("tenants");
+        builder.ToTable("tenants", t => t.HasCheckConstraint("ck_tenants_max_members", "max_members >= 1"));
         builder.HasKey(t => t.Id);
 
         // citext, like every natural key here: an operator who types "Acme" finds acme.
@@ -21,6 +21,9 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasConversion<string>()
             .HasMaxLength(20)
             .IsRequired();
+
+        // Also what the tenants that exist get when the column arrives.
+        builder.Property(t => t.MaxMembers).HasDefaultValue(Tenant.DefaultMaxMembers).IsRequired();
 
         builder.Property(t => t.CreatedAt).IsRequired();
 

@@ -36,6 +36,7 @@ namespace TimeSloth.Http.Auth;
 [EnableRateLimiting(LoginRateLimiting.PolicyName)]
 public sealed class LoginController(
     IZitadelLoginService service,
+    IInvitationAccessService invitations,
     PasswordResetQueue passwordResets,
     LoginPageSettings page,
     PendingLoginSessionCookie sessionCookie,
@@ -131,9 +132,17 @@ public sealed class LoginController(
         [FromBody] StartGoogleSignInRequestDto dto,
         CancellationToken ct)
     {
+        string? invited = null;
+        if (!string.IsNullOrEmpty(dto.InvitationToken))
+        {
+            var address = await invitations.GetInvitedAddressAsync(dto.InvitationToken, ct);
+            if (address.IsFailure) return FromResult(address);
+            invited = address.Value;
+        }
+
         var result = await service.StartGoogleSignInAsync(dto.AuthRequestId, ct);
         if (result.IsSuccess)
-            googleCookie.Write(Response, new PendingGoogleSignIn { AuthRequestId = dto.AuthRequestId });
+            googleCookie.Write(Response, new PendingGoogleSignIn { AuthRequestId = dto.AuthRequestId, InvitedAddress = invited });
 
         return FromResult(result);
     }
@@ -152,9 +161,11 @@ public sealed class LoginController(
         [FromBody] CompleteGoogleSignInRequestDto dto,
         CancellationToken ct)
     {
-        if (googleCookie.Read(Request)?.AuthRequestId != dto.AuthRequestId) return SignInExpired();
+        if (googleCookie.Read(Request) is not { } pending || pending.AuthRequestId != dto.AuthRequestId)
+            return SignInExpired();
 
-        var result = await service.CompleteGoogleSignInAsync(dto.AuthRequestId, dto.IntentId, dto.IntentToken, ct);
+        var result = await service.CompleteGoogleSignInAsync(
+            dto.AuthRequestId, dto.IntentId, dto.IntentToken, pending.InvitedAddress, ct);
 
         if (result.IsSuccess && result.Value.GoogleLink is { } link)
         {
@@ -183,6 +194,23 @@ public sealed class LoginController(
 
         return Respond(await service.LinkGoogleAsync(dto.AuthRequestId, link, dto.Password, ct));
     }
+
+    /// <summary>Reads the invitation behind a link, for the welcome page.</summary>
+    /// <remarks>A POST so that the token travels in the body and in no log.</remarks>
+    [HttpPost("invitation")]
+    [ProducesResponseType<InvitationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> OpenInvitationAsync([FromBody] OpenInvitationRequestDto dto, CancellationToken ct) =>
+        FromResult(await invitations.OpenAsync(dto.Token, ct));
+
+    /// <summary>Creates the account of the invited address and completes the sign-in.</summary>
+    [HttpPost("invitation/accept")]
+    [ProducesResponseType<LoginResultDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AcceptInvitationAsync([FromBody] AcceptInvitationRequestDto dto, CancellationToken ct) =>
+        Respond(await invitations.AcceptAsync(dto, ct));
 
     private IActionResult SignInExpired() => FromResult(ServiceResult<LoginResultDto>.Failure(ServiceError.Conflict(
         ProblemCode.SignInExpired,

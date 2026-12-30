@@ -12,6 +12,9 @@ public sealed record SignInOptionsDto
 public sealed record StartGoogleSignInRequestDto
 {
     public required string AuthRequestId { get; init; }
+
+    /// <summary>Set when it starts from an invitation: then only the invited address will do.</summary>
+    public string? InvitationToken { get; init; }
 }
 
 public sealed record GoogleSignInStartDto
@@ -48,6 +51,9 @@ public sealed record PendingGoogleSignIn
 {
     public required string AuthRequestId { get; init; }
     public GoogleLinkCandidate? Link { get; init; }
+
+    /// <summary>The address of the invitation it started from, if it did.</summary>
+    public string? InvitedAddress { get; init; }
 }
 
 /// <summary>A Google identity Zitadel has verified, and the one existing account it may be linked to.</summary>
@@ -63,6 +69,7 @@ public sealed class StartGoogleSignInRequestDtoValidator : AbstractValidator<Sta
     public StartGoogleSignInRequestDtoValidator()
     {
         RuleFor(x => x.AuthRequestId).NotEmpty().MaximumLength(200);
+        RuleFor(x => x.InvitationToken).MaximumLength(100);
     }
 }
 

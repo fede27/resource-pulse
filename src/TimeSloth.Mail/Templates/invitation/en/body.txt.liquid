@@ -1,19 +1,13 @@
-{{ organization }} invites you to TimeSloth
+Join {{ organization }}
 
-TimeSloth is where people are planned on projects.
-{% case role -%}
-{% when 'Owner' -%}
-Your role is Owner: you can plan, configure the organization and manage access.
-{% when 'Planner' -%}
-Your role is Planner: you can view and change the plan.
-{% when 'Viewer' -%}
-Your role is Viewer: you can view the plan.
-{% endcase %}
-Open TimeSloth: {{ app_url }}
+{% if invited_by != '' %}{{ invited_by }} invites you to TimeSloth, where {{ organization }} plans{% else %}{{ organization }} invites you to TimeSloth, where it plans{% endif %} people on projects. You will be able to {% case role -%}
+{%- when 'Owner' -%}manage the plan, the organization and its users
+{%- when 'Planner' -%}view and change the plan
+{%- when 'Viewer' -%}view the plan
+{%- endcase -%}.
 
-How to sign in
-Use this address: {{ email }}. The invitation is not valid for any other.
-- If it is a Google account, choose “Continue with Google”.
-- Otherwise use your TimeSloth password. If you do not have an account yet, ask the person who invited you.
+Accept the invitation: {{ invite_url }}
 
-Not expecting this invitation? You can ignore this email.
+The link works until {{ expires_on | date: '%-d %B %Y' }} and only for {{ email }}. It is personal: do not forward it.
+
+Not expecting this invitation? Ignore this email: nothing will happen.

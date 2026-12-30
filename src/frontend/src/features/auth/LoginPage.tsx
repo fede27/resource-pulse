@@ -3,6 +3,8 @@ import { Alert, Button, Form, Input, Result, Spin, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import { isOidcConfigured, startSignInRedirect } from '@/auth/config';
+import { InvitedSignIn } from './InvitedSignIn';
+import { forgetInvitation, invitationPath, readInvitation } from './invitationSession';
 import { LoginLayout } from './LoginLayout';
 import { NewPasswordForm } from './NewPasswordForm';
 import { SsoButtons } from './SsoButtons';
@@ -28,9 +30,13 @@ export function LoginPage() {
   const authRequestId = useAuthRequestId();
   // Read once: the hook takes the token out of the address right after.
   const [googleReturn] = useState(() => readGoogleReturn(window.location.search));
+  // Only for the authorization request its page asked for: whoever opens /login on their
+  // own is signing in, not accepting an invitation left behind in this tab.
+  const [invitation] = useState(() => (authRequestId ? readInvitation() : null));
   const {
     phase,
     error,
+    problem,
     submitting,
     redirecting,
     email,
@@ -38,7 +44,8 @@ export function LoginPage() {
     submitNewPassword,
     startGoogle,
     linkGoogle,
-  } = useLogin(authRequestId, googleReturn);
+    acceptInvitation,
+  } = useLogin(authRequestId, googleReturn, invitation);
 
   // Two ways to arrive here without an authorization request: a bookmark, or a
   // reload after the id has been spent. Neither can complete a sign-in, so bounce
@@ -52,7 +59,10 @@ export function LoginPage() {
       navigation.replace('/');
       return;
     }
-    if (!authRequestId) startSignInRedirect('/');
+    if (!authRequestId) {
+      forgetInvitation();
+      startSignInRedirect('/');
+    }
   }, [authRequestId]);
 
   if (!isOidcConfigured || !authRequestId) {
@@ -62,6 +72,22 @@ export function LoginPage() {
       </LoginLayout>
     );
   }
+
+  // Coming from an invitation there are no credentials to ask for.
+  if (invitation && phase === 'credentials')
+    return (
+      <LoginLayout>
+        <InvitedSignIn
+          invitation={invitation}
+          busy={submitting || redirecting}
+          redirecting={redirecting}
+          error={error}
+          problem={problem}
+          onGoogle={startGoogle}
+          onAccept={(account) => void acceptInvitation(account)}
+        />
+      </LoginLayout>
+    );
 
   return (
     <LoginLayout
@@ -90,7 +116,7 @@ export function LoginPage() {
           subTitle={error}
           extra={
             // Without an id, /login asks the identity provider for a fresh one.
-            <Button type="primary" href="/login">
+            <Button type="primary" href={invitation ? invitationPath(invitation.token) : '/login'}>
               {t('auth.login.startAgain')}
             </Button>
           }

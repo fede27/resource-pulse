@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
+using TimeSloth.Domain.Access;
 using TimeSloth.Domain.Tenancy;
 using TimeSloth.Persistence.ControlPlane;
 
@@ -8,6 +9,10 @@ namespace TimeSloth.Persistence.Tenancy;
 
 /// <summary>Where a person belongs: the tenant of their membership, and its status.</summary>
 public sealed record MembershipLocation(Guid TenantId, TenantStatus Status);
+
+/// <summary>The invite behind a link, for somebody who has not signed in yet (ADR-0042).</summary>
+public sealed record InvitationLocation(
+    string Organization, TenantStatus TenantStatus, string Email, AppRole Role, bool IsPending, DateTime ExpiresAt);
 
 /// <summary>
 /// Finds the tenant a person belongs to <b>before</b> any tenant is known, by reading
@@ -24,14 +29,20 @@ public interface IMembershipLocator
     /// one the identity provider has <b>verified</b>: whoever holds it gets the grant.
     /// </summary>
     Task<MembershipLocation?> FindPendingInviteAsync(string verifiedEmail, CancellationToken ct = default);
+
+    /// <summary>
+    /// The invite whose link carries the token with this hash, expired and accepted ones
+    /// included. For showing it, never for entering a tenant.
+    /// </summary>
+    Task<InvitationLocation?> FindInvitationAsync(string tokenHash, CancellationToken ct = default);
 }
 
 /// <inheritdoc cref="IMembershipLocator"/>
 /// <remarks>
 /// <para>
 /// It works through the <c>memberships_self_lookup</c> policy, which shows a session
-/// the one row named by <c>app.lookup_sub</c> or <c>app.lookup_email</c>, for reading
-/// only. Both are set <b>transaction-locally</b> and nowhere else: permissive policies
+/// the one row named by <c>app.lookup_sub</c>, <c>app.lookup_email</c> or
+/// <c>app.lookup_invite</c>, for reading only. They are set <b>transaction-locally</b> and nowhere else: permissive policies
 /// are OR-ed, so a lookup left on would add a row to ordinary reads of the table.
 /// </para>
 /// <para>
@@ -44,15 +55,28 @@ public sealed class MembershipLocator(ControlPlaneDbContext controlPlane) : IMem
 {
     public const string SubjectVariable = "app.lookup_sub";
     public const string EmailVariable = "app.lookup_email";
+    public const string InviteVariable = "app.lookup_invite";
 
     public Task<MembershipLocation?> FindBySubjectAsync(string userSub, CancellationToken ct = default) =>
-        FindAsync(SubjectVariable, userSub, "m.user_sub = @value", ct);
+        FindAsync(SubjectVariable, userSub, "m.user_sub = @value", "m.tenant_id, t.status", ReadLocation, ct);
 
     public Task<MembershipLocation?> FindPendingInviteAsync(string verifiedEmail, CancellationToken ct = default) =>
-        FindAsync(EmailVariable, verifiedEmail, "m.user_sub IS NULL AND m.email = @value::citext", ct);
+        FindAsync(EmailVariable, verifiedEmail, "m.user_sub IS NULL AND m.email = @value::citext", "m.tenant_id, t.status", ReadLocation, ct);
 
-    private async Task<MembershipLocation?> FindAsync(
-        string variable, string value, string predicate, CancellationToken ct)
+    public Task<InvitationLocation?> FindInvitationAsync(string tokenHash, CancellationToken ct = default) =>
+        FindAsync(InviteVariable, tokenHash, "m.invite_token_hash = @value",
+            "t.name, t.status, m.email::text, m.role, m.user_sub IS NULL, m.invite_token_expires_at",
+            r => new InvitationLocation(
+                r.GetString(0), Enum.Parse<TenantStatus>(r.GetString(1)), r.GetString(2),
+                Enum.Parse<AppRole>(r.GetString(3)), r.GetBoolean(4), r.GetDateTime(5)),
+            ct);
+
+    private static MembershipLocation ReadLocation(NpgsqlDataReader r) =>
+        new(r.GetGuid(0), Enum.Parse<TenantStatus>(r.GetString(1)));
+
+    private async Task<T?> FindAsync<T>(
+        string variable, string value, string predicate, string columns, Func<NpgsqlDataReader, T> read, CancellationToken ct)
+        where T : class
     {
         // An empty setting matches nothing in the policy; do not even ask.
         if (string.IsNullOrWhiteSpace(value)) return null;
@@ -76,7 +100,7 @@ public sealed class MembershipLocator(ControlPlaneDbContext controlPlane) : IMem
                     // The predicate repeats the policy: under a role the policies do not
                     // constrain, this must still be one person's row and not the first.
                     new NpgsqlBatchCommand($"""
-                        SELECT m.tenant_id, t.status
+                        SELECT {columns}
                           FROM public.memberships m
                           JOIN control_plane.tenants t ON t.id = m.tenant_id
                          WHERE {predicate}
@@ -87,13 +111,11 @@ public sealed class MembershipLocator(ControlPlaneDbContext controlPlane) : IMem
                 }
             };
 
-            MembershipLocation? found = null;
+            T? found = null;
             await using (var reader = await batch.ExecuteReaderAsync(token))
             {
                 await reader.NextResultAsync(token);
-                if (await reader.ReadAsync(token))
-                    found = new MembershipLocation(
-                        reader.GetGuid(0), Enum.Parse<TenantStatus>(reader.GetString(1)));
+                if (await reader.ReadAsync(token)) found = read(reader);
             }
 
             await transaction.CommitAsync(token);

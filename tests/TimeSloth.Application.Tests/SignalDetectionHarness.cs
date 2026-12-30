@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TimeSloth.Common.Auth;
+using TimeSloth.Domain.Access;
 using TimeSloth.Domain;
 using TimeSloth.Domain.Allocations;
 using TimeSloth.Domain.Calendars;
@@ -204,11 +205,13 @@ internal sealed class SignalDetectionHarness
             Clock,
             new SweepCadence(48));
 
-    // Links a resource to an auth subject, so "my projects" can resolve.
+    // Links a person to a member, so "my projects" can resolve.
     public void LinkUser(Guid resourceId, string userSub)
     {
-        var r = Db.Resources.Single(x => x.Id == resourceId);
-        r.LinkToUser(userSub);
+        var m = Membership.Invite($"{userSub}@x.com", AppRole.Planner);
+        m.ClaimBy(userSub);
+        m.LinkToResource(resourceId);
+        Db.Memberships.Add(m);
         Db.SaveChanges();
         Db.ChangeTracker.Clear();
     }

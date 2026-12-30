@@ -36,8 +36,17 @@ public static class TenantCommands
     {
         try
         {
-            return await InTenantAsync(services, connections, tenantCode, "Owner", logger =>
-                DemoSeeder.SeedMembershipsAsync(services, [new MembershipGrant(email, AppRole.Owner)], logger));
+            return await InTenantAsync(services, connections, tenantCode, "Owner", async logger =>
+            {
+                await CheckSeatAsync(services, connections, tenantCode, email);
+                await DemoSeeder.SeedMembershipsAsync(services, [new MembershipGrant(email, AppRole.Owner)], logger);
+            });
+        }
+        catch (TenantFullException ex)
+        {
+            var report = new Report();
+            report.Fail(ex.Message);
+            return report.ExitCode;
         }
         catch (DbUpdateException ex) when (ex.IsUniqueViolation())
         {
@@ -46,6 +55,22 @@ public static class TenantCommands
             report.Fail($"{email} already belongs to another tenant: one person, one tenant (ADR-0040).");
             return report.ExitCode;
         }
+    }
+
+    private sealed class TenantFullException(string message) : Exception(message);
+
+    /// <summary>The seat rule of ADR-0042. Whoever is already in takes no other seat: a re-run passes.</summary>
+    private static async Task CheckSeatAsync(IServiceProvider services, OpsConnections connections, string tenantCode, string email)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<TimeSlothDbContext>();
+        if (await db.Memberships.AnyAsync(m => m.Email == email)) return;
+
+        await using var control = OwnerDatabase.CreateControlPlaneContext(connections.Owner);
+        var max = await control.Tenants.Where(t => t.Code == tenantCode).Select(t => t.MaxMembers).SingleAsync();
+        var used = await db.Memberships.CountAsync();
+        if (used >= max)
+            throw new TenantFullException($"'{tenantCode}' has {used} of {max} seats taken: raise it with tenant.ps1 set-limit.");
     }
 
     /// <summary>

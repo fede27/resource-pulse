@@ -170,5 +170,32 @@ export function problemMessage(t: TFunction, problem: Problem): string {
       return t('problems.codes.google-account-unknown');
     case ProblemCode.GoogleAccountNotLinkable:
       return t('problems.codes.google-account-not-linkable', { email: text(args.email) });
+    case ProblemCode.SeatLimitReached:
+      return t('problems.codes.seat-limit-reached', { used: count(args.used), max: count(args.max) });
+    case ProblemCode.MembershipExists:
+      return t('problems.codes.membership-exists', { name: text(args.name) });
+    case ProblemCode.InviteAddressRefused:
+      return t('problems.codes.invite-address-refused', { email: text(args.email) });
+    case ProblemCode.PersonAlreadyLinked:
+      return t('problems.codes.person-already-linked', { person: text(args.person) });
+    case ProblemCode.LastOwnerRequired:
+      return t('problems.codes.last-owner-required');
+    case ProblemCode.InviteAlreadyAccepted:
+      return t('problems.codes.invite-already-accepted', { email: text(args.email) });
+    case ProblemCode.InvitationMailLimitReached:
+      return t('problems.codes.invitation-mail-limit-reached', { max: count(args.max) });
+    case ProblemCode.InvitationLinkInvalid:
+      return t('problems.codes.invitation-link-invalid');
+    case ProblemCode.InvitationLinkExpired:
+      return t('problems.codes.invitation-link-expired', { organization: text(args.organization) });
+    case ProblemCode.InvitationLinkUsed:
+      return t('problems.codes.invitation-link-used');
+    case ProblemCode.InvitationAccountExists:
+      return t('problems.codes.invitation-account-exists', { email: text(args.email) });
+    case ProblemCode.InvitationAddressMismatch:
+      return t('problems.codes.invitation-address-mismatch', {
+        invited: text(args.invited),
+        used: text(args.used),
+      });
   }
 }

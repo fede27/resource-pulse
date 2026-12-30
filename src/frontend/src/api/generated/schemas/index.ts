@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 
+export * from './acceptInvitationRequestDto';
 export * from './acknowledgeSignalDto';
 export * from './addOrUpdateProjectSkillRequirementDto';
 export * from './addOrUpdateResourceSkillDto';
@@ -40,6 +41,7 @@ export * from './commitmentPolicyDto';
 export * from './companyClosureReadDto';
 export * from './completeGoogleSignInRequestDto';
 export * from './constraintAuthority';
+export * from './correctInviteAddressDto';
 export * from './coverInferredCommand';
 export * from './createBusinessCalendarDto';
 export * from './createByHoursCommand';
@@ -78,6 +80,8 @@ export * from './googleSignInStartDto';
 export * from './groupingInfo';
 export * from './httpValidationProblemDetails';
 export * from './individualAdjustmentDto';
+export * from './invitationDto';
+export * from './invitationMailState';
 export * from './inviteMembershipDto';
 export * from './linkGoogleRequestDto';
 export * from './loadBandConfigurationDto';
@@ -97,11 +101,13 @@ export * from './loginRequestDto';
 export * from './loginResultDto';
 export * from './loginStep';
 export * from './meDto';
+export * from './membershipListDto';
 export * from './membershipReadDto';
 export * from './moveCommand';
 export * from './moveSubtreeCommand';
 export * from './nodeLoadByResourceDto';
 export * from './openDemandDto';
+export * from './openInvitationRequestDto';
 export * from './passwordPolicyDto';
 export * from './pinCommand';
 export * from './planBeyondAvailability';
@@ -179,7 +185,7 @@ export * from './updateCompanyClosureDto';
 export * from './updateEstimatedWorkDto';
 export * from './updateExternalConstraintDto';
 export * from './updateLoadBandConfigurationDto';
-export * from './updateMembershipRoleDto';
+export * from './updateMembershipDto';
 export * from './updateProjectDto';
 export * from './updateProjectNodeDto';
 export * from './updateResourceDto';

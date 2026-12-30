@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Unicode;
 using Fluid;
@@ -57,7 +58,8 @@ public sealed class MailTemplates
 
         return new OutgoingMail(to, subject, text, html);
 
-        TemplateContext Context() => new(model, _options);
+        // The culture writes the dates in the language of the mail.
+        TemplateContext Context() => new(model, _options) { CultureInfo = CultureInfo.GetCultureInfo(language) };
     }
 
     private IFluidTemplate Template(string path) => _parsed.GetOrAdd(path, p =>

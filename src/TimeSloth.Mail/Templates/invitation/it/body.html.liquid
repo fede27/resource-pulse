@@ -1,18 +1,11 @@
-<h1>{{ organization }} ti invita su TimeSloth</h1>
-<p>TimeSloth è lo strumento per pianificare le persone sui progetti.</p>
-{% case role -%}
-{% when 'Owner' -%}
-<p>Il tuo ruolo è Owner: puoi pianificare, configurare l'organizzazione e gestire gli accessi.</p>
-{% when 'Planner' -%}
-<p>Il tuo ruolo è Planner: puoi consultare e modificare la pianificazione.</p>
-{% when 'Viewer' -%}
-<p>Il tuo ruolo è Viewer: puoi consultare la pianificazione.</p>
-{% endcase -%}
-{% render 'partials/button', label: 'Entra in TimeSloth', url: app_url %}
-<h2>Come accedere</h2>
-<p>Usa questo indirizzo: {{ email }}. L'invito non vale per altri.</p>
-<ul>
-  <li>Se è un account Google, scegli «Continua con Google».</li>
-  <li>Altrimenti usa la tua password di TimeSloth. Se non hai ancora un account, chiedilo a chi ti ha invitato.</li>
-</ul>
-<p class="note">Non aspettavi questo invito? Puoi ignorare questa email.</p>
+<h1>Entra in {{ organization }}</h1>
+<p>{% if invited_by != '' %}{{ invited_by }} ti invita in TimeSloth, dove {{ organization }} pianifica{% else %}{{ organization }} ti invita in TimeSloth, dove pianifica{% endif %} le persone sui progetti. Con il tuo accesso potrai <strong>
+{%- case role -%}
+{%- when 'Owner' -%}gestire la pianificazione, l’organizzazione e gli utenti
+{%- when 'Planner' -%}consultare e modificare la pianificazione
+{%- when 'Viewer' -%}consultare la pianificazione
+{%- endcase -%}
+</strong>.</p>
+{% render 'partials/button', label: 'Accetta l’invito', url: invite_url %}
+<p class="note">Il link vale fino al {{ expires_on | date: '%-d %B %Y' }} e solo per {{ email }}. È personale: non inoltrarlo.</p>
+<p class="note">Non ti aspettavi questo invito? Ignora questa mail: non succede nulla.</p>

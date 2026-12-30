@@ -5,8 +5,8 @@
  * TimeSloth.Hosting
  * OpenAPI spec version: 1.0
  */
-import type { AppRole } from './appRole';
 
-export interface UpdateMembershipRoleDto {
-  role?: AppRole;
+export interface OpenInvitationRequestDto {
+  /** @nullable */
+  token: string | null;
 }

@@ -20,6 +20,7 @@ import type {
 import type {
   AuthRequestInfoDto,
   GoogleSignInStartDto,
+  InvitationDto,
   LoginResultDto,
   PasswordPolicyDto,
   SignInOptionsDto
@@ -41,6 +42,10 @@ export const getLoginStartGoogleResponseMock = (overrideResponse: Partial<Extrac
 export const getLoginCompleteGoogleResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
 
 export const getLoginLinkGoogleResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
+
+export const getLoginOpenInvitationResponseMock = (overrideResponse: Partial<Extract<InvitationDto, object>> = {}): InvitationDto => (faker.helpers.arrayElement([{organization: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), role: faker.helpers.arrayElement([0,1,2] as const), hasAccount: faker.datatype.boolean(), ...overrideResponse}, {organization: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), role: faker.helpers.arrayElement([0,1,2] as const), hasAccount: faker.datatype.boolean(), ...overrideResponse}, {organization: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), null]), role: faker.helpers.arrayElement([0,1,2] as const), hasAccount: faker.datatype.boolean(), ...overrideResponse}]))
+
+export const getLoginAcceptInvitationResponseMock = (overrideResponse: Partial<Extract<LoginResultDto, object>> = {}): LoginResultDto => (faker.helpers.arrayElement([{step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}, {step: faker.helpers.arrayElement([0,1,2,3] as const), callbackUrl: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), email: faker.helpers.arrayElement([faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), undefined]), ...overrideResponse}]))
 
 
 export const getLoginGetAuthRequestMockHandler = (overrideResponse?: AuthRequestInfoDto | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<AuthRequestInfoDto> | AuthRequestInfoDto), options?: RequestHandlerOptions) => {
@@ -158,6 +163,30 @@ export const getLoginLinkGoogleMockHandler = (overrideResponse?: LoginResultDto 
       })
   }, options)
 }
+
+export const getLoginOpenInvitationMockHandler = (overrideResponse?: InvitationDto | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<InvitationDto> | InvitationDto), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/invitation', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginOpenInvitationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLoginAcceptInvitationMockHandler = (overrideResponse?: LoginResultDto | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<LoginResultDto> | LoginResultDto), options?: RequestHandlerOptions) => {
+  return http.post('*/api/auth/invitation/accept', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginAcceptInvitationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getLoginMock = () => [
   getLoginGetAuthRequestMockHandler(),
   getLoginLoginMockHandler(),
@@ -168,5 +197,7 @@ export const getLoginMock = () => [
   getLoginGetSignInOptionsMockHandler(),
   getLoginStartGoogleMockHandler(),
   getLoginCompleteGoogleMockHandler(),
-  getLoginLinkGoogleMockHandler()
+  getLoginLinkGoogleMockHandler(),
+  getLoginOpenInvitationMockHandler(),
+  getLoginAcceptInvitationMockHandler()
 ]

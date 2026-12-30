@@ -9,6 +9,7 @@ using TimeSloth.Domain;
 using TimeSloth.Domain.Calendars;
 using TimeSloth.Domain.Resources;
 using TimeSloth.Persistence;
+using TimeSloth.Services.Access;
 using TimeSloth.Services.Shared;
 
 namespace TimeSloth.Services.Resources;
@@ -142,8 +143,6 @@ public sealed class ResourceService(
             resource.AssignToTeam(tid);
         if (dto.RoleId is { } rid && rid != Guid.Empty)
             resource.AssignToRole(rid);
-        if (!string.IsNullOrWhiteSpace(dto.UserSub))
-            resource.LinkToUser(dto.UserSub);
 
         if (dto.Windows is not null)
         {
@@ -223,7 +222,6 @@ public sealed class ResourceService(
         }
         resource.AssignToRole(dto.RoleId);
         if (dto.IsActive) resource.Activate(); else resource.Deactivate();
-        resource.LinkToUser(dto.UserSub);
 
         // Availability is NOT a referent (ADR-0035 §3). It is a constraint the
         // board DISPLAYS against a block — the hatched portion past the boundary
@@ -537,7 +535,7 @@ public sealed class ResourceService(
         CancellationToken ct)
     {
         // Reviewer identity comes from the auth subject, then mapped to a
-        // Resource via UserSub. The mapping is required so approval provenance
+        // Resource via their membership. The mapping is required so approval provenance
         // is tracked as a Resource FK (the supervisor's resource record), not
         // an opaque sub string.
         var reviewerResult = await ResolveReviewerResourceIdAsync(ct);
@@ -579,10 +577,7 @@ public sealed class ResourceService(
         if (string.IsNullOrEmpty(sub))
             return ServiceResult<Guid>.Forbidden("Current user has no subject identifier.");
 
-        var reviewerId = await db.Resources
-            .Where(r => r.UserSub == sub)
-            .Select(r => (Guid?)r.Id)
-            .FirstOrDefaultAsync(ct);
+        var reviewerId = await db.ResourceIdOfUserAsync(sub, ct);
 
         return reviewerId is null
             ? ServiceResult<Guid>.Forbidden("Current user is not linked to a resource and cannot review skills.")
@@ -597,8 +592,6 @@ public sealed class ResourceService(
         var message = ex.InnerException?.Message ?? string.Empty;
         if (message.Contains("ux_resources_email", StringComparison.OrdinalIgnoreCase))
             return "Another resource is already using this email address.";
-        if (message.Contains("ux_resources_user_sub", StringComparison.OrdinalIgnoreCase))
-            return "Another resource is already linked to this user.";
         return "A unique-constraint violation prevented saving this resource.";
     }
 

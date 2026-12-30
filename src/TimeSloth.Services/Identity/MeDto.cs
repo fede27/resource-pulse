@@ -14,8 +14,7 @@ public sealed class MeDto
     // the auth "name" claim.
     public string Name { get; init; } = string.Empty;
 
-    // The Resource this user is linked to (Resource.UserSub == Sub), if any. Null
-    // when the authenticated principal has no matching resource row.
+    // The Resource this user is linked to (by their membership), if any.
     public Guid? ResourceId { get; init; }
     public Guid? RoleId { get; init; }
     public string? RoleName { get; init; }

@@ -62,6 +62,44 @@ public class MembershipTests
     }
 
     [Fact]
+    public void AnInviteLink_IsReplacedByTheNext_AndEndsWithTheAddress()
+    {
+        var m = Membership.Invite("ana@example.com", AppRole.Viewer);
+        var expires = new DateTime(2027, 1, 7, 0, 0, 0, DateTimeKind.Utc);
+
+        m.IssueInviteToken("first", expires);
+        m.IssueInviteToken("second", expires);
+        m.InviteTokenHash.Should().Be("second");
+
+        m.ChangeEmail("anna@example.com");
+        m.InviteTokenHash.Should().BeNull();
+        m.InviteTokenExpiresAt.Should().BeNull();
+    }
+
+    [Fact]
+    public void AnInviteLink_IsNotIssuedToWhoHasSignedIn()
+    {
+        var m = Membership.Invite("anna@example.com", AppRole.Viewer);
+        m.ClaimBy("sub-1");
+
+        FluentActions.Invoking(() => m.IssueInviteToken("hash", DateTime.UtcNow)).Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void LinkToResource_SetsAndClears_AndIsQuietWhenNothingChanges()
+    {
+        var m = Membership.Invite("anna@example.com", AppRole.Viewer);
+        m.LinkToResource(null);
+        m.UpdatedAt.Should().BeNull();
+
+        var person = Guid.NewGuid();
+        m.LinkToResource(person);
+        m.ResourceId.Should().Be(person);
+        m.LinkToResource(null);
+        m.ResourceId.Should().BeNull();
+    }
+
+    [Fact]
     public void ChangeRole_IsANoOpForTheSameRole()
     {
         var m = Membership.Invite("anna@example.com", AppRole.Viewer);

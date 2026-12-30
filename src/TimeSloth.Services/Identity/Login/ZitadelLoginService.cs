@@ -345,10 +345,19 @@ public sealed class ZitadelLoginService(
         string authRequestId,
         string intentId,
         string intentToken,
+        string? onlyFor = null,
         CancellationToken ct = default)
     {
         var intent = await ReadGoogleIntentAsync(intentId, intentToken, ct);
         if (intent is null) return ServiceResult<LoginOutcome>.Failure(SignInExpired);
+
+        if (onlyFor is not null && !string.Equals(intent.Email, onlyFor, StringComparison.OrdinalIgnoreCase))
+            return ServiceResult<LoginOutcome>.Failure(intent.Email is null
+                ? GoogleEmailNotVerified
+                : ServiceError.Conflict(
+                    ProblemCode.InvitationAddressMismatch,
+                    "The Google account is not the invited address.",
+                    new Dictionary<string, object?> { ["invited"] = onlyFor, ["used"] = intent.Email }));
 
         var userId = intent.LinkedUserId;
         if (userId is null)
@@ -369,26 +378,12 @@ public sealed class ZitadelLoginService(
             userId = resolved.Value.Created!;
         }
 
-        Task<Reply> OpenSessionAsync() => SendAsync(HttpMethod.Post, "/v2/sessions", new
+        var (created, session) = await OpenSessionAsync(new
         {
-            checks = new
-            {
-                user = new { userId },
-                idpIntent = new { idpIntentId = intentId, idpIntentToken = intentToken }
-            }
-        }, ct);
+            user = new { userId },
+            idpIntent = new { idpIntentId = intentId, idpIntentToken = intentToken }
+        }, isNewUser: intent.LinkedUserId is null, ct);
 
-        var opened = await OpenSessionAsync();
-
-        // Zitadel builds its read side asynchronously: for a moment, the user it has
-        // just created "could not be found". Only that user is waited for.
-        for (var retry = 0; !opened.Ok && intent.LinkedUserId is null && retry < NewUserRetries; retry++)
-        {
-            await Task.Delay(NewUserRetryDelay, ct);
-            opened = await OpenSessionAsync();
-        }
-
-        var (created, session) = opened;
         if (!created)
         {
             // An intent is good for one session: a reload of the return page ends here.
@@ -402,6 +397,82 @@ public sealed class ZitadelLoginService(
 
         if (await HasSecondFactorAsync(pending.UserId, ct)) return AdditionalFactorRequired;
 
+        return await FinaliseAsync(authRequestId, pending, ct);
+    }
+
+    /// <summary>
+    /// Opens a session with these checks. Zitadel builds its read side asynchronously:
+    /// for a moment, the user it has just created "could not be found". Only a new user
+    /// is waited for.
+    /// </summary>
+    private async Task<Reply> OpenSessionAsync(object checks, bool isNewUser, CancellationToken ct)
+    {
+        var opened = await SendAsync(HttpMethod.Post, "/v2/sessions", new { checks }, ct);
+        for (var retry = 0; !opened.Ok && isNewUser && retry < NewUserRetries; retry++)
+        {
+            await Task.Delay(NewUserRetryDelay, ct);
+            opened = await SendAsync(HttpMethod.Post, "/v2/sessions", new { checks }, ct);
+        }
+
+        return opened;
+    }
+
+    public async Task<bool> HasAccountAsync(string email, CancellationToken ct = default)
+    {
+        // Unreadable counts as "no": the page then offers a password, and creating the
+        // account is refused if there is one after all.
+        var (ok, found) = await SearchByAddressAsync(email, ct);
+        return ok && found?["result"] is JsonArray { Count: > 0 };
+    }
+
+    public async Task<ServiceResult<LoginOutcome>> SignUpAsync(
+        string authRequestId, NewAccount account, CancellationToken ct = default)
+    {
+        // First, or an account would be created for a sign-in that cannot be completed.
+        if ((await GetAuthRequestAsync(authRequestId, ct)).IsFailure)
+            return ServiceResult<LoginOutcome>.Failure(SignInExpired);
+
+        if (IsTooLong(account.Password)) return ServiceResult<LoginOutcome>.Failure(PasswordRejected("tooLong"));
+
+        var (searched, found) = await SearchByAddressAsync(account.Email, ct);
+        if (!searched) return ServiceResult<LoginOutcome>.Failure(IdentityProviderUnavailable);
+        if (found?["result"] is JsonArray { Count: > 0 })
+            return ServiceResult<LoginOutcome>.Failure(ServiceError.Conflict(
+                ProblemCode.InvitationAccountExists,
+                "An account with this address already exists.",
+                new Dictionary<string, object?> { ["email"] = account.Email }));
+
+        var made = await SendAsync(HttpMethod.Post, "/v2/users/human", new
+        {
+            username = account.Email,
+            profile = new { givenName = account.GivenName, familyName = account.FamilyName },
+            // Verified by the link, which was only ever in that mailbox. It is what lets
+            // the invite be claimed by address.
+            email = new { email = account.Email, isVerified = true },
+            password = new { password = account.Password, changeRequired = false }
+        }, ct);
+
+        if (!made.Ok || made.Payload?["userId"]?.GetValue<string>() is not { } userId)
+        {
+            logger.LogWarning("Zitadel refused to create a user from an invitation: {Payload}", made.Payload?.ToJsonString());
+            return ServiceResult<LoginOutcome>.Failure(made.IsRefusal
+                ? PasswordRejected(await FindBrokenRuleAsync(account.Password, ct) ?? "other")
+                : IdentityProviderUnavailable);
+        }
+
+        logger.LogInformation("User {UserId} created from an invitation.", userId);
+
+        var (opened, session) = await OpenSessionAsync(new
+        {
+            user = new { userId },
+            password = new { password = account.Password }
+        }, isNewUser: true, ct);
+
+        // The account exists by now, so from here on the way in is the ordinary one.
+        if (!opened || await ReadSessionAsync(session, ct) is not { } pending)
+            return ServiceResult<LoginOutcome>.Failure(SignInExpired);
+
+        // No second factor to look for: this user has existed for a second, with a password.
         return await FinaliseAsync(authRequestId, pending, ct);
     }
 
@@ -468,33 +539,14 @@ public sealed class ZitadelLoginService(
             ServiceResult<(string?, string?)>.Failure(error);
 
         if (intent.Email is null)
-            return Fail(Refusal(ProblemCode.GoogleEmailNotVerified, "Google did not verify this email address."));
+            return Fail(GoogleEmailNotVerified);
 
         var (read, idp) = await SendAsync(HttpMethod.Get, $"/v2/idps/{Uri.EscapeDataString(page.GoogleIdpId!)}", null, ct);
         if (!read) return Fail(IdentityProviderUnavailable);
         var options = idp?["idp"]?["config"]?["options"];
         bool Allows(string option) => options?[option]?.GetValue<bool>() == true;
 
-        // By address, and by login name too: a user may be called by an address that
-        // is not their mailbox, and a new one could not take that name.
-        var (searched, found) = await SendAsync(HttpMethod.Post, "/v2/users", new
-        {
-            query = new { limit = 10 },
-            queries = new object[]
-            {
-                new
-                {
-                    orQuery = new
-                    {
-                        queries = new object[]
-                        {
-                            new { emailQuery = new { emailAddress = intent.Email, method = "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE" } },
-                            new { loginNameQuery = new { loginName = intent.Email, method = "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE" } }
-                        }
-                    }
-                }
-            }
-        }, ct);
+        var (searched, found) = await SearchByAddressAsync(intent.Email, ct);
         if (!searched) return Fail(IdentityProviderUnavailable);
 
         if (found?["result"] is JsonArray { Count: > 0 } existing)
@@ -542,6 +594,30 @@ public sealed class ZitadelLoginService(
         logger.LogInformation("User {UserId} created from a Google sign-in.", createdId);
         return ServiceResult<(string?, string?)>.Success((null, createdId));
     }
+
+    /// <summary>
+    /// By address, and by login name too: a user may be called by an address that is not
+    /// their mailbox, and a new one could not take that name.
+    /// </summary>
+    private Task<Reply> SearchByAddressAsync(string email, CancellationToken ct) =>
+        SendAsync(HttpMethod.Post, "/v2/users", new
+        {
+            query = new { limit = 10 },
+            queries = new object[]
+            {
+                new
+                {
+                    orQuery = new
+                    {
+                        queries = new object[]
+                        {
+                            new { emailQuery = new { emailAddress = email, method = "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE" } },
+                            new { loginNameQuery = new { loginName = email, method = "TEXT_QUERY_METHOD_EQUALS_IGNORE_CASE" } }
+                        }
+                    }
+                }
+            }
+        }, ct);
 
     /// <summary>Three seconds in all: normally one retry is enough.</summary>
     private const int NewUserRetries = 12;
@@ -596,6 +672,9 @@ public sealed class ZitadelLoginService(
 
     private static readonly ServiceError SignInExpired =
         Refusal(ProblemCode.SignInExpired, "The sign-in has expired. Start again from the application.");
+
+    private static readonly ServiceError GoogleEmailNotVerified =
+        Refusal(ProblemCode.GoogleEmailNotVerified, "Google did not verify this email address.");
 
     private static readonly ServiceError GoogleUnavailable =
         Refusal(ProblemCode.GoogleSignInUnavailable, "Google sign-in is not available.");

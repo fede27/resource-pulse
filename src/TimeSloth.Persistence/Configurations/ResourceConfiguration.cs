@@ -27,7 +27,6 @@ public sealed class ResourceConfiguration : IEntityTypeConfiguration<Resource>
 
         builder.Property(r => r.Name).HasMaxLength(200).IsRequired();
         builder.Property(r => r.IsActive).IsRequired();
-        builder.Property(r => r.UserSub).HasMaxLength(256);
         // Email uses citext so a single unique index handles case-insensitive
         // duplicates ("user@x" vs "User@X"). Filtered to allow many NULLs.
         builder.Property(r => r.Email).HasColumnType("citext");
@@ -36,14 +35,8 @@ public sealed class ResourceConfiguration : IEntityTypeConfiguration<Resource>
         builder.Property(r => r.CreatedBy).HasMaxLength(256).IsRequired();
         builder.Property(r => r.UpdatedBy).HasMaxLength(256);
 
-        // Both uniqueness rules are scoped to the tenant: the same identity
-        // subject (and the same address) may legitimately appear as a Resource in
-        // two different tenants.
-        builder.HasIndex(TenantModel.TenantIdProperty, nameof(Resource.UserSub))
-            .IsUnique()
-            .HasFilter("user_sub IS NOT NULL")
-            .HasDatabaseName("ux_resources_user_sub");
-
+        // Scoped to the tenant: the same address may legitimately appear as a
+        // Resource in two different tenants.
         builder.HasIndex(TenantModel.TenantIdProperty, nameof(Resource.Email))
             .IsUnique()
             .HasFilter("email IS NOT NULL")

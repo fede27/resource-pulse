@@ -88,7 +88,10 @@ public class MeServiceTests
         var role = Role.Create("Team Lead");
         var res = Resource.Create("Tizio", Guid.NewGuid());
         res.AssignToRole(role.Id);
-        res.LinkToUser("sub-123");
+        var membership = Membership.Invite("tizio@x.com", AppRole.Planner);
+        membership.ClaimBy("sub-123");
+        membership.LinkToResource(res.Id);
+        db.Memberships.Add(membership);
         db.Roles.Add(role);
         db.Resources.Add(res);
         await db.SaveChangesAsync();

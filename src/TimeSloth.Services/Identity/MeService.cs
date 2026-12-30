@@ -9,7 +9,7 @@ using TimeSloth.Services.Access;
 namespace TimeSloth.Services.Identity;
 
 // Resolves "who am I" for the frontend (gap #8 / ADR-0024): auth subject + the
-// linked Resource (Resource.UserSub == Sub) + job role + the application role
+// linked Resource (by the membership, ADR-0042) + job role + the application role
 // this account holds in the tenant (ADR-0030). Read-only; no storage.
 public sealed class MeService(
     ICurrentUserAccessor currentUser,
@@ -29,8 +29,9 @@ public sealed class MeService(
         // A non-member reaches this method by design: the endpoint is exempt from
         // the membership requirement precisely so the client can render "you have
         // no access here" instead of a blank screen (ADR-0030).
+        var resourceId = await db.ResourceIdOfUserAsync(user.Sub, ct);
         var resource = await db.Resources.AsNoTracking()
-            .Where(r => r.UserSub == user.Sub)
+            .Where(r => r.Id == resourceId)
             .Select(r => new { r.Id, r.RoleId, r.Name })
             .FirstOrDefaultAsync(ct);
 

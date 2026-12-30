@@ -29,7 +29,8 @@ using TimeSloth.Persistence.Tenancy;
 //
 //   list-tenants
 //   members          [--tenant <code>]
-//   create-tenant    --tenant <code> --name <name> [--owner-email <email>]   (owner)
+//   create-tenant    --tenant <code> --name <name> [--owner-email <email>] [--max-members <n>]   (owner)
+//   set-limit        --tenant <code> --max-members <n>                       (owner)
 //   suspend-tenant   --tenant <code>                                         (owner)
 //   reactivate-tenant --tenant <code>                                        (owner)
 //   invite           --tenant <code> --email <email> --role <role>
@@ -50,7 +51,7 @@ using TimeSloth.Persistence.Tenancy;
 var command = args.FirstOrDefault();
 if (command is null or "help" or "--help")
 {
-    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity|list-tenants|members|create-tenant|suspend-tenant|reactivate-tenant|invite|resend-invite|set-role|revoke|move-member> [--option value]...");
+    Console.WriteLine("Usage: TimeSloth.Ops <preflight|grant|migrate|verify|register-tenant|invite-owner|seed-demo|smoke|provision-identity|list-tenants|members|create-tenant|set-limit|suspend-tenant|reactivate-tenant|invite|resend-invite|set-role|revoke|move-member> [--option value]...");
     return 2;
 }
 
@@ -125,6 +126,11 @@ AppRole Role() =>
         ? role
         : throw new UsageException($"--role must be one of {string.Join(", ", Enum.GetNames<AppRole>())}.");
 
+int MaxMembers() =>
+    int.TryParse(Option("max-members"), out var max)
+        ? max
+        : throw new UsageException("--max-members must be a whole number.");
+
 TenantAdministration Tenants() => new(host.Services, connections, configuration.GetValue("yes", false));
 
 try
@@ -167,7 +173,10 @@ try
         case "members":
             return await Tenants().MembersAsync(Optional("tenant"));
         case "create-tenant":
-            return await Tenants().CreateAsync(Option("tenant"), Option("name"), Optional("owner-email"));
+            return await Tenants().CreateAsync(Option("tenant"), Option("name"), Optional("owner-email"),
+                Optional("max-members") is null ? Tenant.DefaultMaxMembers : MaxMembers());
+        case "set-limit":
+            return await Tenants().SetLimitAsync(Option("tenant"), MaxMembers());
         case "suspend-tenant":
             return await Tenants().SetStatusAsync(Option("tenant"), TenantStatus.Suspended);
         case "reactivate-tenant":

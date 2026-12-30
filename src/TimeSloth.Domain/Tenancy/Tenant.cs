@@ -25,6 +25,9 @@ public sealed partial class Tenant : Entity<Guid>
 {
     public const int MaxCodeLength = 40;
 
+    /// <summary>What a new tenant gets unless told otherwise: one Owner and four Planners, typically.</summary>
+    public const int DefaultMaxMembers = 5;
+
     /// <summary>
     /// The short unique name an operator types (<c>acme</c>). A label for people: the
     /// key of every row is the id, and no request ever carries the code.
@@ -34,12 +37,18 @@ public sealed partial class Tenant : Entity<Guid>
     public string Name { get; private set; } = string.Empty;
     public TenantStatus Status { get; private set; } = TenantStatus.Active;
 
+    /// <summary>
+    /// How many memberships the tenant may hold, pending invites included (ADR-0042).
+    /// Here and not in the tenant's own configuration: the application can only read it.
+    /// </summary>
+    public int MaxMembers { get; private set; } = DefaultMaxMembers;
+
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
 
     private Tenant() { }
 
-    public static Tenant Create(string code, string name)
+    public static Tenant Create(string code, string name, int maxMembers = DefaultMaxMembers)
     {
         // Refused rather than normalized: the code typed is the code that will be
         // typed again, so it must not come out different from what went in.
@@ -58,6 +67,7 @@ public sealed partial class Tenant : Entity<Guid>
             Code = code,
             Name = trimmedName,
             Status = TenantStatus.Active,
+            MaxMembers = Seats(maxMembers),
             CreatedAt = DateTime.UtcNow
         };
     }
@@ -70,6 +80,19 @@ public sealed partial class Tenant : Entity<Guid>
         Name = trimmed;
         Touch();
     }
+
+    /// <summary>
+    /// May go below what is in use: nobody is removed, new invites wait for a free seat.
+    /// </summary>
+    public void ChangeMaxMembers(int maxMembers)
+    {
+        MaxMembers = Seats(maxMembers);
+        Touch();
+    }
+
+    private static int Seats(int maxMembers) => maxMembers >= 1
+        ? maxMembers
+        : throw new DomainException("A tenant needs at least one seat, for its Owner.");
 
     public void Activate() { Status = TenantStatus.Active; Touch(); }
     public void Suspend() { Status = TenantStatus.Suspended; Touch(); }

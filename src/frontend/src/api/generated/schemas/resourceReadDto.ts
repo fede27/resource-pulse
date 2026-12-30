@@ -23,8 +23,6 @@ export interface ResourceReadDto {
   /** @nullable */
   roleId?: string | null;
   /** @nullable */
-  userSub?: string | null;
-  /** @nullable */
   availableFrom?: string | null;
   /** @nullable */
   availableUntil?: string | null;

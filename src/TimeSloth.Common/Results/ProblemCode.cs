@@ -123,6 +123,53 @@ public enum ProblemCode
     /// <summary>The address already belongs to an account that cannot be linked from here: linking is
     /// off, the account has no password to prove, or more than one matches. Args: <c>email</c>.</summary>
     GoogleAccountNotLinkable,
+
+    // ── Who is in the tenant (ADR-0042) ─────────────────────────────────────
+
+    /// <summary>No free seat: members and pending invites fill the tenant's limit.
+    /// Args: <c>used</c>, <c>max</c>.</summary>
+    SeatLimitReached,
+
+    /// <summary>The address already has a membership in this tenant. Args: <c>membershipId</c>,
+    /// <c>pending</c> (true for an invite nobody has accepted yet), <c>name</c>.</summary>
+    MembershipExists,
+
+    /// <summary>The address cannot be invited. It does not say why: the reason would be another
+    /// tenant's business. Args: <c>email</c>.</summary>
+    InviteAddressRefused,
+
+    /// <summary>The person is already linked to another member. Args: <c>person</c> (name).</summary>
+    PersonAlreadyLinked,
+
+    /// <summary>The change would leave the tenant without an Owner. No args.</summary>
+    LastOwnerRequired,
+
+    /// <summary>The invite was accepted in the meantime: it is a member now, and can no longer be
+    /// mailed again or corrected. Args: <c>email</c>.</summary>
+    InviteAlreadyAccepted,
+
+    /// <summary>Too many invitation mails asked for in a day. Args: <c>max</c>.</summary>
+    InvitationMailLimitReached,
+
+    // ── The invitation link (ADR-0042) ──────────────────────────────────────
+
+    /// <summary>The link was withdrawn, replaced by a newer one, or never valid. No args.</summary>
+    InvitationLinkInvalid,
+
+    /// <summary>The link is too old; the invite behind it still stands.
+    /// Args: <c>organization</c>, <c>email</c>.</summary>
+    InvitationLinkExpired,
+
+    /// <summary>Somebody already signed in with this invite. Args: <c>organization</c>, <c>email</c>.</summary>
+    InvitationLinkUsed,
+
+    /// <summary>The invited address already has an account, so none can be created: sign in with it.
+    /// Args: <c>email</c>.</summary>
+    InvitationAccountExists,
+
+    /// <summary>Google answered for an address other than the invited one.
+    /// Args: <c>invited</c>, <c>used</c>.</summary>
+    InvitationAddressMismatch,
 }
 
 public static class ProblemCodes

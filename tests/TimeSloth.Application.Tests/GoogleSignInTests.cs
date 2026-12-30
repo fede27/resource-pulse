@@ -317,14 +317,62 @@ public class GoogleSignInTests
             .Should().Be(LoginStep.AdditionalFactorRequired);
     }
 
+    // --- from an invitation (ADR-0042) ---
+
+    [Fact]
+    public async Task AnInvitation_IsForOneAddress_AndAnotherOneCreatesNothing()
+    {
+        var zitadel = Zitadel();
+
+        var error = (await zitadel.Service(page: Page)
+            .CompleteGoogleSignInAsync(AuthRequest, "i1", "t1", "marco@example.test")).Error!;
+
+        error.Code.Should().Be(ProblemCode.InvitationAddressMismatch);
+        error.Args.Should().Contain("invited", "marco@example.test").And.Contain("used", "anna@example.test");
+        zitadel.Paths.Should().NotContain([Search, Create, Sessions, Link]);
+    }
+
+    [Fact]
+    public async Task TheInvitedAddress_SignsIn_WhateverItsCase() =>
+        (await Zitadel().Service(page: Page).CompleteGoogleSignInAsync(AuthRequest, "i1", "t1", "Anna@Example.test"))
+            .Value.Result.Step.Should().Be(LoginStep.Completed);
+
+    // The address travels in the encrypted cookie: the page never says who was invited.
+    [Fact]
+    public async Task TheInvitedAddress_IsRememberedAcrossTheTrip()
+    {
+        var zitadel = Zitadel();
+        var keys = new EphemeralDataProtectionProvider();
+        var started = Controller(zitadel, keys, invitations: new InvitationFor("marco@example.test"));
+        await started.StartGoogleAsync(
+            new StartGoogleSignInRequestDto { AuthRequestId = AuthRequest, InvitationToken = "t" }, default);
+
+        var returned = await Controller(zitadel, keys, GoogleCookieOf(started)).CompleteGoogleAsync(Return, default);
+
+        ProblemOf(returned).Type.Should().Be("urn:timesloth:problem:invitation-address-mismatch");
+    }
+
+    private sealed class InvitationFor(string email) : IInvitationAccessService
+    {
+        public Task<ServiceResult<InvitationDto>> OpenAsync(string token, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public Task<ServiceResult<string>> GetInvitedAddressAsync(string token, CancellationToken ct = default) =>
+            Task.FromResult(ServiceResult<string>.Success(email));
+
+        public Task<ServiceResult<LoginOutcome>> AcceptAsync(AcceptInvitationRequestDto dto, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+    }
+
     // --- the browser that started it ---
 
-    private static LoginController Controller(ZitadelStub zitadel, IDataProtectionProvider keys, string? cookies = null)
+    private static LoginController Controller(ZitadelStub zitadel, IDataProtectionProvider keys, string? cookies = null,
+        IInvitationAccessService? invitations = null)
     {
         var http = new DefaultHttpContext();
         if (cookies is not null) http.Request.Headers.Cookie = cookies;
         return new LoginController(
-            zitadel.Service(page: Page), new PasswordResetQueue(TimeProvider.System), Page,
+            zitadel.Service(page: Page), invitations!, new PasswordResetQueue(TimeProvider.System), Page,
             new PendingLoginSessionCookie(keys), new PendingGoogleSignInCookie(keys))
         {
             ControllerContext = new ControllerContext { HttpContext = http }

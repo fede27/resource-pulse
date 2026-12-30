@@ -271,7 +271,8 @@ public static class DatabaseCommands
                        AND p.polname = 'memberships_self_lookup'
                        AND p.polcmd = 'r'
                        AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_sub%'
-                       AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_email%')
+                       AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_email%'
+                       AND pg_get_expr(p.polqual, p.polrelid) LIKE '%app.lookup_invite%')
                 """),
             "memberships: the self-lookup policy is there, for SELECT only",
             "memberships: the self-lookup policy is missing or not SELECT-only: nobody could be led to their tenant, or a lookup could write.");

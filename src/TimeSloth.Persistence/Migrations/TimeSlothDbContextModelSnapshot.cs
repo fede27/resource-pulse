@@ -41,6 +41,7 @@ namespace TimeSloth.Persistence.Migrations
                         .HasColumnName("display_name");
 
                     b.Property<string>("Email")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("citext")
                         .HasColumnName("email");
@@ -49,6 +50,19 @@ namespace TimeSloth.Persistence.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)")
                         .HasColumnName("granted_by_user_sub");
+
+                    b.Property<DateTime?>("InviteTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invite_token_expires_at");
+
+                    b.Property<string>("InviteTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("invite_token_hash");
+
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resource_id");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -75,6 +89,16 @@ namespace TimeSloth.Persistence.Migrations
                     b.HasIndex("Email")
                         .IsUnique()
                         .HasDatabaseName("ux_memberships_email");
+
+                    b.HasIndex("InviteTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_memberships_invite_token_hash")
+                        .HasFilter("invite_token_hash IS NOT NULL");
+
+                    b.HasIndex("ResourceId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_memberships_resource_id")
+                        .HasFilter("resource_id IS NOT NULL");
 
                     b.HasIndex("TenantId")
                         .HasDatabaseName("ix_memberships_tenant_id");
@@ -889,11 +913,6 @@ namespace TimeSloth.Persistence.Migrations
                         .HasColumnType("character varying(256)")
                         .HasColumnName("updated_by");
 
-                    b.Property<string>("UserSub")
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)")
-                        .HasColumnName("user_sub");
-
                     b.HasKey("Id")
                         .HasName("pk_resources");
 
@@ -913,11 +932,6 @@ namespace TimeSloth.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_resources_email")
                         .HasFilter("email IS NOT NULL");
-
-                    b.HasIndex("TenantId", "UserSub")
-                        .IsUnique()
-                        .HasDatabaseName("ux_resources_user_sub")
-                        .HasFilter("user_sub IS NOT NULL");
 
                     b.ToTable("resources", null, t =>
                         {
@@ -1410,6 +1424,15 @@ namespace TimeSloth.Persistence.Migrations
                         .HasFilter("status = 'Pending'");
 
                     b.ToTable("outbox_messages", (string)null);
+                });
+
+            modelBuilder.Entity("TimeSloth.Domain.Access.Membership", b =>
+                {
+                    b.HasOne("TimeSloth.Domain.Resources.Resource", null)
+                        .WithMany()
+                        .HasForeignKey("ResourceId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_memberships_resources_resource_id");
                 });
 
             modelBuilder.Entity("TimeSloth.Domain.Allocations.Allocation", b =>

@@ -38,7 +38,6 @@ public sealed class ResourceReadDto
     public Guid BusinessCalendarId { get; init; }
     public Guid? TeamId { get; init; }
     public Guid? RoleId { get; init; }
-    public string? UserSub { get; init; }
 
     // Declared availability boundary (ADR-0035 §3). Null = none declared.
     // DISPLAYED, never propagated: coverage past AvailableUntil is a visible
@@ -60,7 +59,6 @@ public sealed class CreateResourceDto
     public Guid? BusinessCalendarId { get; init; }
     public Guid? TeamId { get; init; }
     public Guid? RoleId { get; init; }
-    public string? UserSub { get; init; }
     public DateOnly? AvailableFrom { get; init; }
     public DateOnly? AvailableUntil { get; init; }
     public IReadOnlyList<WorkWindowDto>? Windows { get; init; }
@@ -76,7 +74,6 @@ public sealed class UpdateResourceDto
     public bool IsActive { get; init; }
     public Guid BusinessCalendarId { get; init; }
     public Guid? RoleId { get; init; }
-    public string? UserSub { get; init; }
     // Freely editable (ADR-0035 §3): nothing follows these dates, so changing
     // them moves no block and is never refused.
     public DateOnly? AvailableFrom { get; init; }

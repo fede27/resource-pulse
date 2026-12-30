@@ -95,9 +95,17 @@ export const useStyles = createStyles(({ token, css }) => ({
       padding-inline-start: ${token.paddingMD}px;
     }
   `,
+  /* Present for password managers, never seen. */
+  accountField: css`
+    display: none;
+  `,
   secondaryAction: css`
     margin-block-start: ${token.margin}px;
     text-align: center;
+  `,
+  afterAction: css`
+    margin-block: ${token.margin}px 0;
+    color: ${token.colorTextTertiary};
   `,
   waiting: css`
     display: flex;

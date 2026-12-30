@@ -12,7 +12,8 @@
       configure                             where the database is (once)
       list                                  every tenant with its statistics
       members      [<code>]                 who is in a tenant, or in all of them
-      create       <code> -Name <name> [-OwnerEmail <email>]
+      create       <code> -Name <name> [-OwnerEmail <email>] [-MaxMembers <n>]
+      set-limit    <code> -MaxMembers <n>   how many people it may hold (5 by default)
       suspend      <code>                   members are refused, data stays
       reactivate   <code>
       invite       <code> -Email <email> -Role <role>
@@ -24,11 +25,14 @@
     A person is in one tenant only, so the commands about a person take the address
     and find the tenant themselves. Roles: Viewer, Planner, Owner.
 
+    A seat is a member or a pending invite, whatever the role. Lowering the limit removes
+    nobody: it only stops new invites.
+
     Invitations are mailed by the worker (ADR-0041), usually within a minute: 'members'
     says whether the mail has left. No mail setting is needed here.
 
     Passwords are prompted for, or read from TIMESLOTH_APP_PASSWORD and
-    TIMESLOTH_OWNER_PASSWORD when set. Only create, suspend and reactivate need the
+    TIMESLOTH_OWNER_PASSWORD when set. Only create, set-limit, suspend and reactivate need the
     owner's. They reach TimeSloth.Ops through environment variables of this process,
     never on a command line, and 'configure' does not save them.
 
@@ -50,7 +54,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('configure', 'list', 'members', 'create', 'suspend', 'reactivate', 'invite', 'resend-invite', 'set-role', 'revoke', 'move-member')]
+    [ValidateSet('configure', 'list', 'members', 'create', 'set-limit', 'suspend', 'reactivate', 'invite', 'resend-invite', 'set-role', 'revoke', 'move-member')]
     [string] $Command,
     [Parameter(Position = 1)] [string] $Tenant,
     [string] $Name,
@@ -58,6 +62,7 @@ param(
     [string] $Email,
     [ValidateSet('Viewer', 'Planner', 'Owner')] [string] $Role,
     [string] $To,
+    [ValidateRange(1, 10000)] [int] $MaxMembers,
     [switch] $Yes,
 
     # configure
@@ -101,6 +106,7 @@ if ($Command -eq 'configure') {
 
 $needs = @{
     'create'      = 'Tenant', 'Name'
+    'set-limit'   = 'Tenant', 'MaxMembers'
     'suspend'     = @('Tenant')
     'reactivate'  = @('Tenant')
     'invite'      = 'Tenant', 'Email', 'Role'
@@ -133,10 +139,11 @@ $opsCommand = switch ($Command) {
 }
 $arguments = @($opsCommand)
 foreach ($pair in @(@('--tenant', $Tenant), @('--name', $Name), @('--owner-email', $OwnerEmail),
-        @('--email', $Email), @('--to', $To), @('--role', $Role))) {
+        @('--email', $Email), @('--to', $To), @('--role', $Role),
+        @('--max-members', $(if ($MaxMembers) { "$MaxMembers" })))) {
     if ($pair[1]) { $arguments += $pair }
 }
-$needsOwner = $Command -in 'create', 'suspend', 'reactivate'
+$needsOwner = $Command -in 'create', 'set-limit', 'suspend', 'reactivate'
 
 # Same helpers as deploy/db/first-deploy.ps1, for the same reasons.
 function Invoke-Native([scriptblock] $Block) {

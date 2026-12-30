@@ -29,12 +29,14 @@ public sealed class OutboxTests : IDisposable
         public int Attempts { get; private set; }
         public List<OutgoingMail> Sent { get; } = [];
 
-        public Task SendAsync(OutgoingMail mail, CancellationToken ct = default)
+        public Func<Task>? WhileSending { get; set; }
+
+        public async Task SendAsync(OutgoingMail mail, CancellationToken ct = default)
         {
             Attempts++;
             if (Broken) throw new InvalidOperationException("550 no");
+            if (WhileSending is { } act) await act();
             Sent.Add(mail);
-            return Task.CompletedTask;
         }
     }
 
@@ -68,7 +70,7 @@ public sealed class OutboxTests : IDisposable
         await using var db = Db();
         await using var control = ControlPlane();
         var handler = new InvitationMailHandler(db, control, new AmbientTenantContext(), new MailTemplates(), _sender,
-            new InvitationMailOptions(new Uri("https://app.example.com"), "it"));
+            new InvitationMailOptions(new Uri("https://app.example.com"), "it"), _clock);
         await new OutboxProcessor(db, [handler], _clock, NullLogger<OutboxProcessor>.Instance).ProcessDueAsync();
     }
 
@@ -97,8 +99,88 @@ public sealed class OutboxTests : IDisposable
         var mail = _sender.Sent.Should().ContainSingle().Subject;
         mail.To.Should().Be("anna@acme.it");
         mail.Subject.Should().Contain("Acme S.p.A.");
-        mail.Text.Should().Contain("Planner").And.Contain("https://app.example.com");
+        mail.Text.Should().Contain("consultare e modificare").And.Contain("https://app.example.com/login/invite#");
         (await MessageAsync()).Status.Should().Be(OutboxStatus.Processed);
+    }
+
+    private string LastToken() =>
+        System.Text.RegularExpressions.Regex.Match(_sender.Sent[^1].Text, @"login/invite#(\S+)").Groups[1].Value;
+
+    private async Task<Membership> InvitedAsync()
+    {
+        await using var db = Db();
+        return await db.Memberships.SingleAsync();
+    }
+
+    [Fact]
+    public async Task OnlyTheHashOfTheLinkIsKept_AndItLastsAWeek()
+    {
+        await InviteAsync();
+        await ProcessAsync();
+
+        var m = await InvitedAsync();
+        m.InviteTokenHash.Should().Be(InviteToken.Hash(LastToken())).And.NotBe(LastToken());
+        m.InviteTokenExpiresAt.Should().Be(_clock.Now.UtcDateTime.AddDays(7));
+    }
+
+    // Two requests waiting together: only the later leaves, or its link would be killed.
+    [Fact]
+    public async Task AskedAgainBeforeItLeft_OneMailLeaves()
+    {
+        await InviteAsync();
+        await using (var db = Db())
+        {
+            (await db.Memberships.SingleAsync()).ResendInvite();
+            await db.SaveChangesAsync();
+        }
+
+        await ProcessAsync();
+
+        _sender.Sent.Should().ContainSingle();
+        (await InvitedAsync()).InviteTokenHash.Should().Be(InviteToken.Hash(LastToken()));
+    }
+
+    [Fact]
+    public async Task ASecondMail_ReplacesTheLink_AndOneThatFailsDoesNot()
+    {
+        await InviteAsync();
+        await ProcessAsync();
+        var first = LastToken();
+
+        await using (var db = Db())
+        {
+            (await db.Memberships.SingleAsync()).ResendInvite();
+            await db.SaveChangesAsync();
+        }
+        _sender.Broken = true;
+        await ProcessAsync();
+        (await InvitedAsync()).InviteTokenHash.Should().Be(InviteToken.Hash(first));
+
+        _sender.Broken = false;
+        _clock.Now = _clock.Now.AddMinutes(2);
+        await ProcessAsync();
+        LastToken().Should().NotBe(first);
+        (await InvitedAsync()).InviteTokenHash.Should().Be(InviteToken.Hash(LastToken()));
+    }
+
+    // The mail was leaving for the old address while the Owner corrected it: that link
+    // must not become a way in for the new one.
+    [Fact]
+    public async Task AnAddressCorrectedWhileTheMailLeaves_LeavesNoValidLink()
+    {
+        await InviteAsync();
+        _sender.WhileSending = async () =>
+        {
+            _sender.WhileSending = null;
+            await using var db = Db();
+            (await db.Memberships.SingleAsync()).ChangeEmail("other@acme.it");
+            await db.SaveChangesAsync();
+        };
+
+        await ProcessAsync();
+
+        _sender.Sent.Should().ContainSingle(m => m.To == "anna@acme.it");
+        (await InvitedAsync()).InviteTokenHash.Should().BeNull();
     }
 
     [Fact]

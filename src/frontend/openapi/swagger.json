@@ -4768,6 +4768,226 @@
         }
       }
     },
+    "/api/auth/invitation": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "operationId": "Login_OpenInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInvitationRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInvitationRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenInvitationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/invitation/accept": {
+      "post": {
+        "tags": [
+          "Login"
+        ],
+        "operationId": "Login_AcceptInvitation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationRequestDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationRequestDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptInvitationRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me": {
       "get": {
         "tags": [
@@ -4810,26 +5030,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MembershipReadDto"
-                  }
+                  "$ref": "#/components/schemas/MembershipListDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MembershipReadDto"
-                  }
+                  "$ref": "#/components/schemas/MembershipListDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MembershipReadDto"
-                  }
+                  "$ref": "#/components/schemas/MembershipListDto"
                 }
               }
             }
@@ -4925,12 +5136,12 @@
         }
       }
     },
-    "/api/memberships/{id}/role": {
+    "/api/memberships/{id}": {
       "put": {
         "tags": [
           "Memberships"
         ],
-        "operationId": "Memberships_ChangeRole",
+        "operationId": "Memberships_Update",
         "parameters": [
           {
             "name": "id",
@@ -4946,17 +5157,17 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateMembershipRoleDto"
+                "$ref": "#/components/schemas/UpdateMembershipDto"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateMembershipRoleDto"
+                "$ref": "#/components/schemas/UpdateMembershipDto"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateMembershipRoleDto"
+                "$ref": "#/components/schemas/UpdateMembershipDto"
               }
             }
           }
@@ -5065,9 +5276,7 @@
             }
           }
         }
-      }
-    },
-    "/api/memberships/{id}": {
+      },
       "delete": {
         "tags": [
           "Memberships"
@@ -5087,6 +5296,271 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memberships/{id}/resend-invite": {
+      "post": {
+        "tags": [
+          "Memberships"
+        ],
+        "operationId": "Memberships_ResendInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipReadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipReadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipReadDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ProblemDetails"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/memberships/{id}/email": {
+      "put": {
+        "tags": [
+          "Memberships"
+        ],
+        "operationId": "Memberships_CorrectAddress",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectInviteAddressDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectInviteAddressDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectInviteAddressDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipReadDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipReadDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipReadDto"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not Found",
@@ -11736,6 +12210,39 @@
   },
   "components": {
     "schemas": {
+      "AcceptInvitationRequestDto": {
+        "required": [
+          "authRequestId",
+          "familyName",
+          "givenName",
+          "password",
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "nullable": true
+          },
+          "authRequestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "givenName": {
+            "type": "string",
+            "nullable": true
+          },
+          "familyName": {
+            "type": "string",
+            "nullable": true
+          },
+          "password": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "AcknowledgeSignalDto": {
         "type": "object",
         "properties": {
@@ -12288,6 +12795,16 @@
           "Contractual"
         ]
       },
+      "CorrectInviteAddressDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "CoverInferredCommand": {
         "allOf": [
           {
@@ -12593,10 +13110,6 @@
           "roleId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
-          },
-          "userSub": {
-            "type": "string",
             "nullable": true
           },
           "availableFrom": {
@@ -13376,6 +13889,48 @@
         },
         "additionalProperties": false
       },
+      "InvitationDto": {
+        "required": [
+          "email",
+          "hasAccount",
+          "organization",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "organization": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "$ref": "#/components/schemas/AppRole"
+          },
+          "hasAccount": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "InvitationMailState": {
+        "enum": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "type": "integer",
+        "format": "int32",
+        "x-enum-varnames": [
+          "Queued",
+          "Sent",
+          "Retrying",
+          "Failed"
+        ]
+      },
       "InviteMembershipDto": {
         "type": "object",
         "properties": {
@@ -13385,6 +13940,11 @@
           },
           "role": {
             "$ref": "#/components/schemas/AppRole"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -13607,6 +14167,23 @@
         },
         "additionalProperties": false
       },
+      "MembershipListDto": {
+        "type": "object",
+        "properties": {
+          "maxMembers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MembershipReadDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MembershipReadDto": {
         "type": "object",
         "properties": {
@@ -13633,8 +14210,15 @@
             "format": "uuid",
             "nullable": true
           },
+          "resourceName": {
+            "type": "string",
+            "nullable": true
+          },
           "isSelf": {
             "type": "boolean"
+          },
+          "invitationMail": {
+            "$ref": "#/components/schemas/InvitationMailState"
           },
           "createdAt": {
             "type": "string",
@@ -13766,6 +14350,19 @@
             "nullable": true
           },
           "notes": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "OpenInvitationRequestDto": {
+        "required": [
+          "token"
+        ],
+        "type": "object",
+        "properties": {
+          "token": {
             "type": "string",
             "nullable": true
           }
@@ -14326,7 +14923,19 @@
           "google-sign-in-unavailable",
           "google-email-not-verified",
           "google-account-unknown",
-          "google-account-not-linkable"
+          "google-account-not-linkable",
+          "seat-limit-reached",
+          "membership-exists",
+          "invite-address-refused",
+          "person-already-linked",
+          "last-owner-required",
+          "invite-already-accepted",
+          "invitation-mail-limit-reached",
+          "invitation-link-invalid",
+          "invitation-link-expired",
+          "invitation-link-used",
+          "invitation-account-exists",
+          "invitation-address-mismatch"
         ],
         "type": "string",
         "description": "A refusal the client can tell apart. Travels as ProblemDetails.type = \"urn:timesloth:problem:{code}\", with its pieces in the `args` extension.",
@@ -14353,7 +14962,19 @@
           "GoogleSignInUnavailable",
           "GoogleEmailNotVerified",
           "GoogleAccountUnknown",
-          "GoogleAccountNotLinkable"
+          "GoogleAccountNotLinkable",
+          "SeatLimitReached",
+          "MembershipExists",
+          "InviteAddressRefused",
+          "PersonAlreadyLinked",
+          "LastOwnerRequired",
+          "InviteAlreadyAccepted",
+          "InvitationMailLimitReached",
+          "InvitationLinkInvalid",
+          "InvitationLinkExpired",
+          "InvitationLinkUsed",
+          "InvitationAccountExists",
+          "InvitationAddressMismatch"
         ]
       },
       "ProblemDetails": {
@@ -14812,10 +15433,6 @@
           "roleId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
-          },
-          "userSub": {
-            "type": "string",
             "nullable": true
           },
           "availableFrom": {
@@ -15420,6 +16037,10 @@
           "authRequestId": {
             "type": "string",
             "nullable": true
+          },
+          "invitationToken": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -15578,11 +16199,16 @@
         },
         "additionalProperties": false
       },
-      "UpdateMembershipRoleDto": {
+      "UpdateMembershipDto": {
         "type": "object",
         "properties": {
           "role": {
             "$ref": "#/components/schemas/AppRole"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -15646,10 +16272,6 @@
           "roleId": {
             "type": "string",
             "format": "uuid",
-            "nullable": true
-          },
-          "userSub": {
-            "type": "string",
             "nullable": true
           },
           "availableFrom": {

@@ -18,7 +18,7 @@ namespace TimeSloth.Domain.Access;
 /// <b>Membership ≠ Resource.</b> A <c>Resource</c> is someone whose time is
 /// planned; a membership is someone who signs in. Most planned people never sign
 /// in, and some members (an external sponsor, an admin) are never planned. The
-/// two are joined, when they are, through <c>Resource.UserSub</c>.
+/// two are joined, when they are, through <see cref="ResourceId"/>.
 /// </para>
 /// <para>
 /// <b>Email is the invite key, UserSub is the claim.</b> A membership is granted
@@ -54,6 +54,17 @@ public sealed class Membership : Entity<Guid>
 
     public AppRole Role { get; private set; } = AppRole.Viewer;
 
+    /// <summary>
+    /// The planned person this user is, if any (ADR-0042). Grants nothing: it says which
+    /// projects are "mine". Known before the first sign-in, unlike the subject.
+    /// </summary>
+    public Guid? ResourceId { get; private set; }
+
+    /// <summary>SHA-256 of the token in the last invitation mailed, or null when no link is valid.</summary>
+    public string? InviteTokenHash { get; private set; }
+
+    public DateTime? InviteTokenExpiresAt { get; private set; }
+
     /// <summary>The subject that granted or last changed this role, when known.</summary>
     public string? GrantedByUserSub { get; private set; }
 
@@ -83,6 +94,19 @@ public sealed class Membership : Entity<Guid>
         };
         membership.Announce();
         return membership;
+    }
+
+    /// <summary>
+    /// Records the link just mailed, in place of the previous one. The invite itself does
+    /// not expire: only the link does.
+    /// </summary>
+    public void IssueInviteToken(string hash, DateTime expiresAt)
+    {
+        if (!IsPending)
+            throw new DomainException($"'{Email}' has already signed in: there is no invite to link to.");
+
+        InviteTokenHash = Normalize(hash) ?? throw new DomainException("An invite token needs its hash.");
+        InviteTokenExpiresAt = expiresAt;
     }
 
     /// <summary>Asks for the invitation to be sent again, for one that was lost.</summary>
@@ -128,6 +152,14 @@ public sealed class Membership : Entity<Guid>
         Touch();
     }
 
+    public void LinkToResource(Guid? resourceId)
+    {
+        if (ResourceId == resourceId) return;
+
+        ResourceId = resourceId;
+        Touch();
+    }
+
     /// <summary>
     /// Re-points the grant at a different address, for an invite sent to the wrong
     /// one. Refused once claimed: at that point the subject, not the address, is
@@ -143,6 +175,9 @@ public sealed class Membership : Entity<Guid>
         if (normalized == Email) return;
 
         Email = normalized;
+        // The old link was read, if at all, in somebody else's mailbox.
+        InviteTokenHash = null;
+        InviteTokenExpiresAt = null;
         Touch();
         Announce();
     }

@@ -8,8 +8,10 @@ import {
   PieChartOutlined,
   SettingOutlined,
   TeamOutlined,
+  UserOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { useAccess } from '@/auth/access';
 import { useStyles } from './AppSidebar.styles';
 
 const { Sider } = Layout;
@@ -24,6 +26,9 @@ export function AppSidebar({ collapsed }: AppSidebarProps) {
   const { location } = useRouterState();
   const navigate = useNavigate();
   const selectedKey = resolveSelectedKey(location.pathname);
+
+  // The only page nobody but an Owner can read.
+  const isOwner = useAccess().can('administer');
 
   const items = useMemo(
     () => [
@@ -55,13 +60,22 @@ export function AppSidebar({ collapsed }: AppSidebarProps) {
         icon: <ClockCircleOutlined />,
         label: <Link to="/time-config">{t('nav.timeConfig')}</Link>,
       },
+      ...(isOwner
+        ? [
+            {
+              key: 'users',
+              icon: <UserOutlined />,
+              label: <Link to="/users">{t('nav.users')}</Link>,
+            },
+          ]
+        : []),
       {
         key: 'settings',
         icon: <SettingOutlined />,
         label: <Link to="/settings">{t('nav.settings')}</Link>,
       },
     ],
-    [t],
+    [t, isOwner],
   );
 
   return (
@@ -101,6 +115,7 @@ function resolveSelectedKey(pathname: string): string {
   if (pathname.startsWith('/projects')) return 'projects';
   if (pathname.startsWith('/roles-teams')) return 'roles-teams';
   if (pathname.startsWith('/time-config')) return 'time-config';
+  if (pathname.startsWith('/users')) return 'users';
   if (pathname.startsWith('/settings')) return 'settings';
   return 'home';
 }

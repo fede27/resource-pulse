@@ -11,4 +11,6 @@ export interface InviteMembershipDto {
   /** @nullable */
   email?: string | null;
   role?: AppRole;
+  /** @nullable */
+  resourceId?: string | null;
 }
